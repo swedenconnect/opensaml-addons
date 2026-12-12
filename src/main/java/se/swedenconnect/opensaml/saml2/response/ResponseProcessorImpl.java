@@ -39,12 +39,14 @@ import org.opensaml.saml.criterion.RoleDescriptorCriterion;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.opensaml.saml.saml2.assertion.impl.AudienceRestrictionConditionValidator;
 import org.opensaml.saml.saml2.assertion.impl.BearerSubjectConfirmationValidator;
+import org.opensaml.saml.saml2.assertion.SAML2AssertionValidationParameters;
 import org.opensaml.saml.saml2.assertion.impl.HolderOfKeySubjectConfirmationValidator;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.Issuer;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.saml.saml2.core.StatusCode;
+import org.opensaml.saml.saml2.core.SubjectConfirmation;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
 import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
@@ -212,6 +214,12 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
       // Step 7. Validate the assertion
       //
       this.validateAssertion(assertion, response, input, idpMetadata, validationContext);
+
+      // Step 8. In strict mode, make sure that the assertion hasn't been used before.
+      //
+      if (this.responseValidationSettings.isStrictValidation()) {
+        this.messageReplayChecker.checkReplay(assertion);
+      }
 
       // And finally, build the result.
       //
@@ -488,6 +496,11 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
         .validAddresses(input.getClientIpAddress())
         .clientCertificate(input.getClientCertificate());
 
+    if (this.responseValidationSettings.isStrictValidation()) {
+      // The Web Browser SSO profile requires that the bearer subject confirmation data contains NotOnOrAfter.
+      builder.staticParameter(SAML2AssertionValidationParameters.SC_NOT_ON_OR_AFTER_REQUIRED, Boolean.TRUE);
+    }
+
     if (validationContext == null || validationContext.getStaticParameters()
         .get(AuthnStatementValidator.MAX_ACCEPTED_SSO_SESSION_TIME) == null) {
       builder.maxAcceptedSsoSessionTime(this.responseValidationSettings.getMaxSessionAge());
@@ -516,6 +529,51 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
     case INVALID:
       log.info("Validation of Assertion failed - {}", context.getValidationFailureMessages());
       throw new ResponseValidationException(context.getValidationFailureMessages(), response, assertion);
+    }
+
+    if (this.responseValidationSettings.isStrictValidation()) {
+      this.validateWebSsoProfileRequirements(assertion, response, context);
+    }
+  }
+
+  /**
+   * Invoked in strict mode after the assertion has been validated. Checks the requirements that the Web Browser SSO
+   * profile (SAML 2.0 Profiles, Section 4.1.4.2) puts on the assertion that are not checked by the assertion
+   * validator. The assertion must:
+   * <ul>
+   * <li>have a {@code SubjectConfirmation} with the method bearer or holder-of-key that has been confirmed,</li>
+   * <li>have an {@code AudienceRestriction} condition, and</li>
+   * <li>contain an {@code AuthnStatement}.</li>
+   * </ul>
+   *
+   * @param assertion the assertion
+   * @param response the response that contained the assertion
+   * @param context the validation context used when validating the assertion
+   * @throws ResponseValidationException if the assertion does not meet the requirements
+   */
+  protected void validateWebSsoProfileRequirements(final Assertion assertion, final Response response,
+      final ValidationContext context) throws ResponseValidationException {
+
+    final String method = Optional.ofNullable(
+            context.getDynamicParameters().get(SAML2AssertionValidationParameters.CONFIRMED_SUBJECT_CONFIRMATION))
+        .filter(SubjectConfirmation.class::isInstance)
+        .map(SubjectConfirmation.class::cast)
+        .map(SubjectConfirmation::getMethod)
+        .orElse(null);
+    if (!SubjectConfirmation.METHOD_BEARER.equals(method) && !SubjectConfirmation.METHOD_HOLDER_OF_KEY.equals(method)) {
+      final String msg = "Assertion has no confirmed bearer or holder-of-key SubjectConfirmation";
+      log.info("{} [{}]", msg, logId(response, assertion));
+      throw new ResponseValidationException(msg, response, assertion);
+    }
+    if (assertion.getConditions() == null || assertion.getConditions().getAudienceRestrictions().isEmpty()) {
+      final String msg = "Assertion has no AudienceRestriction condition";
+      log.info("{} [{}]", msg, logId(response, assertion));
+      throw new ResponseValidationException(msg, response, assertion);
+    }
+    if (assertion.getAuthnStatements().isEmpty()) {
+      final String msg = "Assertion has no AuthnStatement";
+      log.info("{} [{}]", msg, logId(response, assertion));
+      throw new ResponseValidationException(msg, response, assertion);
     }
   }
 

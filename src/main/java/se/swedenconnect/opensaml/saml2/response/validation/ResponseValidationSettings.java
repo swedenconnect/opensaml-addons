@@ -136,6 +136,12 @@ public class ResponseValidationSettings {
   /**
    * Assigns telling whether strict validation should be performed.
    * <p>
+   * With strict validation, the response processor also enforces the requirements that the Web Browser SSO profile
+   * puts on the assertion: it must have a bearer or holder-of-key {@code SubjectConfirmation} whose
+   * {@code SubjectConfirmationData} has a {@code NotOnOrAfter} attribute, an {@code AudienceRestriction} condition and
+   * an {@code AuthnStatement}. The assertion ID is also checked for replay.
+   * </p>
+   * <p>
    * The default is {@code false}.
    * </p>
    *
