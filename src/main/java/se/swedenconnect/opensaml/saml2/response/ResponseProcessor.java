@@ -26,6 +26,10 @@ public interface ResponseProcessor {
 
   /**
    * Processes a SAML response including signature validation and assertion decryption.
+   * <p>
+   * The static and dynamic parameters of the supplied validation context are used when validating both the response
+   * and the assertion, and take precedence over the values that the processor sets itself.
+   * </p>
    *
    * @param samlResponse the base64 encoded SAML response
    * @param relayState the received relay state
