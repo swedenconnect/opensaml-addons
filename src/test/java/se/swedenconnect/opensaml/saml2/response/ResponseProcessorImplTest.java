@@ -25,7 +25,9 @@ import org.mockito.Mockito;
 import org.opensaml.core.criterion.EntityIdCriterion;
 import org.opensaml.core.xml.util.XMLObjectSupport;
 import org.opensaml.saml.common.SAMLVersion;
+import org.opensaml.saml.common.assertion.ValidationContext;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
+import org.opensaml.saml.saml2.assertion.SAML2AssertionValidationParameters;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Audience;
 import org.opensaml.saml.saml2.core.AudienceRestriction;
@@ -46,6 +48,7 @@ import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.security.credential.UsageType;
 import org.opensaml.security.x509.X509Credential;
 import se.swedenconnect.opensaml.OpenSAMLTestBase;
+import se.swedenconnect.opensaml.common.validation.CoreValidatorParameters;
 import se.swedenconnect.opensaml.saml2.core.build.AuthnRequestBuilder;
 import se.swedenconnect.opensaml.saml2.metadata.build.AssertionConsumerServiceBuilder;
 import se.swedenconnect.opensaml.saml2.metadata.build.EntityDescriptorBuilder;
@@ -63,6 +66,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -225,6 +230,36 @@ class ResponseProcessorImplTest extends OpenSAMLTestBase {
     processor.processSamlResponse(this.createResponse(modifier), null, new TestInput(), null);
     Assertions.assertNotNull(
         processor.processSamlResponse(this.createResponse(modifier), null, new TestInput(), null));
+  }
+
+  @Test
+  void testCallerParametersApplyToAssertion() throws Exception {
+    final String otherAudience = "https://other.example.com";
+    final Consumer<Assertion> modifier =
+        a -> a.getConditions().getAudienceRestrictions().get(0).getAudiences().get(0).setURI(otherAudience);
+
+    Assertions.assertThrows(ResponseValidationException.class, () -> this.createProcessor(false)
+        .processSamlResponse(this.createResponse(modifier), null, new TestInput(), null));
+
+    final ValidationContext context = new ValidationContext(
+        Map.of(SAML2AssertionValidationParameters.COND_VALID_AUDIENCES, Set.of(otherAudience)));
+    Assertions.assertNotNull(this.createProcessor(false)
+        .processSamlResponse(this.createResponse(modifier), null, new TestInput(), context));
+  }
+
+  @Test
+  void testCallerOverridesStrictValidation() throws Exception {
+    final Consumer<Assertion> modifier = a -> a.getAuthnStatements().clear();
+
+    final ValidationContext strictContext =
+        new ValidationContext(Map.of(CoreValidatorParameters.STRICT_VALIDATION, Boolean.TRUE));
+    Assertions.assertThrows(ResponseValidationException.class, () -> this.createProcessor(false)
+        .processSamlResponse(this.createResponse(modifier), null, new TestInput(), strictContext));
+
+    final ValidationContext nonStrictContext =
+        new ValidationContext(Map.of(CoreValidatorParameters.STRICT_VALIDATION, Boolean.FALSE));
+    Assertions.assertNotNull(this.createProcessor(true)
+        .processSamlResponse(this.createResponse(modifier), null, new TestInput(), nonStrictContext));
   }
 
   private ResponseProcessorImpl createProcessor(final boolean strict) throws Exception {

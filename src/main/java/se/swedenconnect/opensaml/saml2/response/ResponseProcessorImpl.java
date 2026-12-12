@@ -217,7 +217,7 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
 
       // Step 8. In strict mode, make sure that the assertion hasn't been used before.
       //
-      if (this.responseValidationSettings.isStrictValidation()) {
+      if (this.isStrictValidation(validationContext)) {
         this.messageReplayChecker.checkReplay(assertion);
       }
 
@@ -384,7 +384,7 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
     }
 
     final ResponseValidationParametersBuilder b = ResponseValidationParametersBuilder.builder()
-        .strictValidation(this.responseValidationSettings.isStrictValidation())
+        .strictValidation(this.isStrictValidation(validationContext))
         .allowedClockSkew(this.responseValidationSettings.getAllowedClockSkew())
         .maxAgeReceivedMessage(this.responseValidationSettings.getMaxAgeResponse())
         .signatureRequired(Boolean.TRUE)
@@ -394,6 +394,7 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
         .receiveUrl(input.getReceiveURL())
         .authnRequest(authnRequest);
 
+    // The parameters supplied by the caller take precedence over the ones set by the processor.
     if (validationContext != null) {
       b.addStaticParameters(validationContext.getStaticParameters());
       b.addDynamicParameters(validationContext.getDynamicParameters());
@@ -472,15 +473,11 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
     final String entityID =
         Optional.ofNullable(authnRequest).map(AuthnRequest::getIssuer).map(Issuer::getValue).orElse(null);
 
+    final boolean strict = this.isStrictValidation(validationContext);
+
     final AbstractAssertionValidationParametersBuilder<?> builder = this.getAssertionValidationParametersBuilder();
-
-    if (validationContext != null) {
-      builder.addStaticParameters(validationContext.getStaticParameters());
-      builder.addDynamicParameters(validationContext.getDynamicParameters());
-    }
-
     builder
-        .strictValidation(this.responseValidationSettings.isStrictValidation())
+        .strictValidation(strict)
         .allowedClockSkew(this.responseValidationSettings.getAllowedClockSkew())
         .maxAgeReceivedMessage(this.responseValidationSettings.getMaxAgeResponse())
         .signatureRequired(this.responseValidationSettings.isRequireSignedAssertions())
@@ -494,22 +491,24 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
         .validAudiences(entityID)
         .validRecipients(input.getReceiveURL(), entityID)
         .validAddresses(input.getClientIpAddress())
-        .clientCertificate(input.getClientCertificate());
+        .clientCertificate(input.getClientCertificate())
+        .maxAcceptedSsoSessionTime(this.responseValidationSettings.getMaxSessionAge());
 
-    if (this.responseValidationSettings.isStrictValidation()) {
+    if (strict) {
       // The Web Browser SSO profile requires that the bearer subject confirmation data contains NotOnOrAfter.
       builder.staticParameter(SAML2AssertionValidationParameters.SC_NOT_ON_OR_AFTER_REQUIRED, Boolean.TRUE);
     }
 
-    if (validationContext == null || validationContext.getStaticParameters()
-        .get(AuthnStatementValidator.MAX_ACCEPTED_SSO_SESSION_TIME) == null) {
-      builder.maxAcceptedSsoSessionTime(this.responseValidationSettings.getMaxSessionAge());
-    }
-
-    // TODO: We should really make sure that we honor all passed in validation context settings
+    // The SP metadata is only looked up if the caller has not supplied it.
     if (validationContext == null
         || validationContext.getStaticParameters().get(CoreValidatorParameters.SP_METADATA) == null) {
       builder.spMetadata(this.getSpMetadata(entityID));
+    }
+
+    // The parameters supplied by the caller take precedence over the ones set by the processor.
+    if (validationContext != null) {
+      builder.addStaticParameters(validationContext.getStaticParameters());
+      builder.addDynamicParameters(validationContext.getDynamicParameters());
     }
 
     final ValidationContext context = builder.build();
@@ -531,9 +530,23 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
       throw new ResponseValidationException(context.getValidationFailureMessages(), response, assertion);
     }
 
-    if (this.responseValidationSettings.isStrictValidation()) {
+    if (strict) {
       this.validateWebSsoProfileRequirements(assertion, response, context);
     }
+  }
+
+  /**
+   * Tells whether strict validation should be performed. The {@link CoreValidatorParameters#STRICT_VALIDATION}
+   * parameter of the caller's validation context takes precedence over the response validation settings.
+   *
+   * @param validationContext the validation context supplied by the caller (may be null)
+   * @return whether strict validation should be performed
+   */
+  protected boolean isStrictValidation(final ValidationContext validationContext) {
+    final Object strict = Optional.ofNullable(validationContext)
+        .map(c -> c.getStaticParameters().get(CoreValidatorParameters.STRICT_VALIDATION))
+        .orElse(null);
+    return strict instanceof final Boolean b ? b : this.responseValidationSettings.isStrictValidation();
   }
 
   /**

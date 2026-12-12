@@ -16,6 +16,8 @@
 
 - With strict validation, [ResponseProcessorImpl](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/ResponseProcessorImpl.java) now enforces the requirements of the Web Browser SSO profile on the assertion: a bearer or holder-of-key subject confirmation with `NotOnOrAfter`, an audience restriction and an authentication statement. The assertion ID is also checked for replay. See [#116](https://github.com/swedenconnect/opensaml-addons/issues/116).
 
+- The validation context passed to [ResponseProcessorImpl](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/ResponseProcessorImpl.java) was applied to the response, but most of its parameters were ignored when the assertion was validated. The caller's parameters now take precedence for both the response and the assertion, including the setting for strict validation. See [#117](https://github.com/swedenconnect/opensaml-addons/issues/117).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
