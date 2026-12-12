@@ -117,7 +117,7 @@ class MDQMetadataProviderTest extends OpenSAMLTestBase {
       Assertions.assertEquals(1, provider.getIdentityProviders().size());
     }
     finally {
-      provider.destroy();
+      provider.close();
     }
   }
 

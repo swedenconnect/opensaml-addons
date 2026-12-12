@@ -18,6 +18,7 @@ package se.swedenconnect.opensaml.saml2.metadata.provider;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import net.shibboleth.shared.resolver.ResolverException;
 import org.apache.hc.client5.http.classic.HttpClient;
 import org.opensaml.core.xml.XMLObject;
@@ -61,7 +62,7 @@ public class MDQMetadataProvider extends AbstractMetadataProvider {
   /** The MDQ base URL. */
   private final String metadataBaseUrl;
 
-  /** The {@code HttpClient} created by this provider (null if the client was supplied). Closed on destroy. */
+  /** The {@code HttpClient} created by this provider (null if the client was supplied). Closed when the provider is closed. */
   private final HttpClient defaultHttpClient;
 
   /** Metadata as last seen at a call to {@link #getMetadata()}. */
@@ -115,7 +116,9 @@ public class MDQMetadataProvider extends AbstractMetadataProvider {
    */
   @Override
   public synchronized XMLObject getMetadata() {
-    final List<EntityDescriptor> descriptors = this.resolver.getResolvedEntityDescriptors();
+    final List<EntityDescriptor> descriptors = this.isClosed()
+        ? Collections.emptyList()
+        : this.resolver.getResolvedEntityDescriptors();
     if (this.cachedMetadata != null && isSameInstances(descriptors, this.cachedDescriptors)) {
       return this.cachedMetadata;
     }
@@ -191,7 +194,7 @@ public class MDQMetadataProvider extends AbstractMetadataProvider {
   @Override
   protected void destroyMetadataResolver() {
     if (this.resolver != null) {
-      this.resolver.destroy();
+      AnnotationsSupport.callOnTeardownAnnotations(this.resolver);
     }
     HTTPMetadataProvider.closeHttpClient(this.defaultHttpClient);
   }
@@ -217,7 +220,7 @@ public class MDQMetadataProvider extends AbstractMetadataProvider {
      * @return a list of entity descriptors
      */
     List<EntityDescriptor> getResolvedEntityDescriptors() {
-      if (!this.isInitialized() || this.isDestroyed()) {
+      if (!this.isInitialized()) {
         return Collections.emptyList();
       }
       return this.getBackingStore().getIndexedDescriptors().values().stream()

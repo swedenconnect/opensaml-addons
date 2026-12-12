@@ -16,6 +16,7 @@
 package se.swedenconnect.opensaml.saml2.metadata.provider;
 
 import jakarta.annotation.Nonnull;
+import net.shibboleth.shared.annotation.OnTeardown;
 import net.shibboleth.shared.component.AbstractInitializableComponent;
 import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.resolver.CriteriaSet;
@@ -102,6 +103,9 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
 
   /** The time when the metadata was downloaded. */
   private Instant downloadTime;
+
+  /** Whether the provider has been closed. */
+  private boolean closed = false;
 
   /** {@inheritDoc} */
   @Override
@@ -298,11 +302,36 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
     }
   }
 
+  /**
+   * Closes the provider by invoking {@link #destroyMetadataResolver()}. The method is annotated with
+   * {@link OnTeardown} so that containers that invoke teardown methods will close the provider.
+   */
+  @Override
+  @OnTeardown
+  public final synchronized void close() {
+    if (this.closed) {
+      return;
+    }
+    this.destroyMetadataResolver();
+    this.closed = true;
+  }
+
   /** {@inheritDoc} */
   @Override
+  public final synchronized boolean isClosed() {
+    return this.closed;
+  }
+
+  /**
+   * Invokes {@link #close()} so that code calling {@code destroy()} on the provider still releases its resources.
+   *
+   * @deprecated use {@link #close()} instead
+   */
+  @Override
+  @Deprecated(forRemoval = true, since = "2.2.4")
+  @SuppressWarnings("removal")
   protected void doDestroy() {
-    super.doDestroy();
-    this.destroyMetadataResolver();
+    this.close();
   }
 
   /**
@@ -330,7 +359,8 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
   protected abstract void initializeMetadataResolver() throws ComponentInitializationException;
 
   /**
-   * Destroys the metadata resolver.
+   * Destroys the metadata resolver and releases any other resources held by the provider. Invoked by
+   * {@link #close()}.
    */
   protected abstract void destroyMetadataResolver();
 

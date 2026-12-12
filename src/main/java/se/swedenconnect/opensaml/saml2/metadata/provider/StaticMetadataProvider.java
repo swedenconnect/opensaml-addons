@@ -16,6 +16,7 @@
 package se.swedenconnect.opensaml.saml2.metadata.provider;
 
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import org.opensaml.core.xml.io.MarshallingException;
 import org.opensaml.core.xml.util.XMLObjectSupport;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
@@ -125,7 +126,7 @@ public class StaticMetadataProvider extends AbstractMetadataProvider {
   @Override
   protected void destroyMetadataResolver() {
     if (this.metadataResolver != null) {
-      this.metadataResolver.destroy();
+      AnnotationsSupport.callOnTeardownAnnotations(this.metadataResolver);
     }
   }
 

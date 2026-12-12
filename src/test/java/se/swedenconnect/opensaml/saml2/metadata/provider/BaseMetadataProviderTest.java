@@ -101,7 +101,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -138,7 +138,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -164,7 +164,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -188,7 +188,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
 
@@ -203,7 +203,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -230,7 +230,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -267,7 +267,7 @@ public abstract class BaseMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }

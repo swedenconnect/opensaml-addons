@@ -19,6 +19,7 @@ import net.shibboleth.shared.component.ComponentInitializationException;
 import net.shibboleth.shared.httpclient.HttpClientBuilder;
 import net.shibboleth.shared.httpclient.HttpClientSupport;
 import net.shibboleth.shared.httpclient.TLSSocketFactoryBuilder;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import net.shibboleth.shared.resolver.ResolverException;
 import org.apache.commons.lang3.Validate;
 import org.apache.hc.client5.http.classic.HttpClient;
@@ -57,7 +58,7 @@ public class HTTPMetadataProvider extends AbstractMetadataProvider {
   /** The metadata resolver. */
   private final HTTPMetadataResolver metadataResolver;
 
-  /** The {@code HttpClient} created by this provider (null if the client was supplied). Closed on destroy. */
+  /** The {@code HttpClient} created by this provider (null if the client was supplied). Closed when the provider is closed. */
   private final HttpClient defaultHttpClient;
 
   /**
@@ -206,7 +207,7 @@ public class HTTPMetadataProvider extends AbstractMetadataProvider {
   @Override
   protected void destroyMetadataResolver() {
     if (this.metadataResolver != null) {
-      this.metadataResolver.destroy();
+      AnnotationsSupport.callOnTeardownAnnotations(this.metadataResolver);
     }
     closeHttpClient(this.defaultHttpClient);
   }
