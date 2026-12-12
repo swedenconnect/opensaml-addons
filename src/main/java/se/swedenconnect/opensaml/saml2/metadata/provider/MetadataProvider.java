@@ -27,7 +27,6 @@ import org.opensaml.saml.saml2.metadata.EntitiesDescriptor;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.w3c.dom.Element;
 
-import net.shibboleth.shared.component.DestructableComponent;
 import net.shibboleth.shared.component.InitializableComponent;
 import net.shibboleth.shared.resolver.ResolverException;
 
@@ -40,7 +39,7 @@ import net.shibboleth.shared.resolver.ResolverException;
  *
  * @author Martin Lindström (martin@idsec.se)
  */
-public interface MetadataProvider extends InitializableComponent, DestructableComponent {
+public interface MetadataProvider extends InitializableComponent, AutoCloseable {
 
   /**
    * Returns the identifier for the provider.
@@ -153,5 +152,19 @@ public interface MetadataProvider extends InitializableComponent, DestructableCo
    * @return OpenSAML metadata resolver
    */
   MetadataResolver getMetadataResolver();
+
+  /**
+   * Closes the provider and releases its resources, for example refresh timers and HTTP clients. Calling this method
+   * on an already closed provider has no effect.
+   */
+  @Override
+  void close();
+
+  /**
+   * Tells whether the provider has been closed.
+   *
+   * @return {@code true} if the provider has been closed, and {@code false} otherwise
+   */
+  boolean isClosed();
 
 }

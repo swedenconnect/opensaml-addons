@@ -16,6 +16,7 @@
 package se.swedenconnect.opensaml.saml2.metadata.provider;
 
 import jakarta.annotation.Nonnull;
+import net.shibboleth.shared.annotation.OnTeardown;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.xml.XMLObject;
@@ -27,8 +28,10 @@ import org.opensaml.saml.metadata.resolver.impl.FilesystemMetadataResolver;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Test cases for the {@code ProxyMetadataProvider}.
@@ -94,8 +97,70 @@ public class ProxyMetadataProviderTest extends BaseMetadataProviderTest {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
+    }
+  }
+
+  @Test
+  void testCloseTearsDownResolver() throws Exception {
+    final TeardownRecordingResolver resolver = this.createTeardownRecordingResolver();
+    final ProxyMetadataProvider provider = new ProxyMetadataProvider(resolver);
+    provider.initialize();
+    Assertions.assertFalse(provider.isClosed());
+
+    provider.close();
+    Assertions.assertTrue(provider.isClosed());
+    Assertions.assertEquals(1, resolver.teardownCount.get(), "The resolver was not torn down");
+
+    provider.close();
+    Assertions.assertEquals(1, resolver.teardownCount.get(), "The resolver was torn down more than once");
+  }
+
+  @Test
+  @SuppressWarnings("removal")
+  void testDestroyClosesProvider() throws Exception {
+    final TeardownRecordingResolver resolver = this.createTeardownRecordingResolver();
+    final ProxyMetadataProvider provider = new ProxyMetadataProvider(resolver);
+    provider.initialize();
+
+    provider.destroy();
+    Assertions.assertTrue(provider.isClosed());
+    Assertions.assertEquals(1, resolver.teardownCount.get(), "The resolver was not torn down");
+  }
+
+  private TeardownRecordingResolver createTeardownRecordingResolver() throws Exception {
+    final Resource resource = new ClassPathResource("/metadata/sveleg-fedtest.xml");
+    final TeardownRecordingResolver resolver = new TeardownRecordingResolver(resource.getFile());
+    resolver.setId(resource.getFilename());
+    resolver.setParserPool(XMLObjectProviderRegistrySupport.getParserPool());
+    return resolver;
+  }
+
+  /**
+   * A resolver that records how many times its teardown method has been invoked.
+   */
+  public static class TeardownRecordingResolver extends FilesystemMetadataResolver {
+
+    /** Number of teardown invocations. */
+    final AtomicInteger teardownCount = new AtomicInteger();
+
+    /**
+     * Constructor.
+     *
+     * @param metadata the metadata file
+     * @throws Exception for errors creating the resolver
+     */
+    public TeardownRecordingResolver(final File metadata) throws Exception {
+      super(metadata);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @OnTeardown
+    public void tearDownAbstractDynamicMetadataResolver() {
+      super.tearDownAbstractDynamicMetadataResolver();
+      this.teardownCount.incrementAndGet();
     }
   }
 

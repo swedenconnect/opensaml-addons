@@ -17,6 +17,7 @@ package se.swedenconnect.opensaml.saml2.metadata.provider;
 
 import jakarta.annotation.Nonnull;
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import net.shibboleth.shared.resolver.ResolverException;
 import net.shibboleth.shared.security.RandomIdentifierParameterSpec;
 import net.shibboleth.shared.security.impl.RandomIdentifierGenerationStrategy;
@@ -338,8 +339,8 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
     for (final MetadataProvider p : this.metadataProviders) {
       final String id = p.getID();
       try {
-        if (this.destroyList.contains(id) && p.isInitialized() && !p.isDestroyed()) {
-          p.destroy();
+        if (this.destroyList.contains(id) && p.isInitialized() && !p.isClosed()) {
+          p.close();
         }
       }
       catch (final Exception e) {
@@ -347,7 +348,7 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
       }
     }
     if (this.metadataResolver != null) {
-      this.metadataResolver.destroy();
+      AnnotationsSupport.callOnTeardownAnnotations(this.metadataResolver);
     }
   }
 

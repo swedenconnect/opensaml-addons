@@ -24,6 +24,7 @@ import org.opensaml.saml.metadata.resolver.filter.MetadataFilter;
 import org.opensaml.saml.metadata.resolver.impl.FilesystemMetadataResolver;
 
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import net.shibboleth.shared.resolver.ResolverException;
 
 /**
@@ -84,7 +85,7 @@ public class FilesystemMetadataProvider extends AbstractMetadataProvider {
   @Override
   protected void destroyMetadataResolver() {
     if (this.metadataResolver != null) {
-      this.metadataResolver.destroy();
+      AnnotationsSupport.callOnTeardownAnnotations(this.metadataResolver);
     }
   }
 

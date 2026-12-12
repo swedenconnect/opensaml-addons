@@ -16,6 +16,7 @@
 package se.swedenconnect.opensaml.saml2.metadata.provider;
 
 import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.primitive.AnnotationsSupport;
 import org.apache.commons.lang3.Validate;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.opensaml.saml.metadata.resolver.filter.MetadataFilter;
@@ -103,7 +104,7 @@ public class ProxyMetadataProvider extends AbstractMetadataProvider {
   /** {@inheritDoc} */
   @Override
   protected void destroyMetadataResolver() {
-    this.metadataResolver.destroy();
+    AnnotationsSupport.callOnTeardownAnnotations(this.metadataResolver);
   }
 
 }

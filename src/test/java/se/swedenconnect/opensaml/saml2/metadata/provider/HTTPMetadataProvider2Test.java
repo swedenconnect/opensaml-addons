@@ -54,7 +54,7 @@ public class HTTPMetadataProvider2Test extends OpenSAMLTestBase {
           String.format("EntityDescriptor for '%s' was not found", BaseMetadataProviderTest.TEST_IDP));
     }
     finally {
-      provider.destroy();
+      provider.close();
       server.stop();
     }
   }
@@ -76,7 +76,7 @@ public class HTTPMetadataProvider2Test extends OpenSAMLTestBase {
       Assertions.assertTrue(idps.size() > 1);
     }
     finally {
-      provider.destroy();
+      provider.close();
     }
   }
 
@@ -95,7 +95,7 @@ public class HTTPMetadataProvider2Test extends OpenSAMLTestBase {
         provider.initialize();
       }
       finally {
-        provider.destroy();
+        provider.close();
       }
     });
   }
@@ -117,7 +117,7 @@ public class HTTPMetadataProvider2Test extends OpenSAMLTestBase {
         provider.getIdentityProviders();
       }
       finally {
-        provider.destroy();
+        provider.close();
       }
     });
   }

@@ -69,12 +69,12 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
   }
 
   /**
-   * Destroys the metadata provider used.
+   * Closes the metadata provider used.
    */
   @AfterAll
   public static void tearDown() {
     if (entireMetadataProvider != null && entireMetadataProvider.isInitialized()) {
-      entireMetadataProvider.destroy();
+      entireMetadataProvider.close();
     }
   }
 
@@ -129,7 +129,7 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -158,7 +158,7 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -185,7 +185,7 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
   }
@@ -223,7 +223,7 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider.isInitialized()) {
-        provider.destroy();
+        provider.close();
       }
     }
 
@@ -247,7 +247,7 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
     finally {
       if (provider2.isInitialized()) {
-        provider2.destroy();
+        provider2.close();
       }
     }
   }
