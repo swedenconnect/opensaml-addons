@@ -14,6 +14,8 @@
 
 - With OpenSAML 5.3, destroying a [MetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/MetadataProvider.java) no longer stopped the background refresh of metadata. Providers are now closed using `close()`, and `destroy()` and `isDestroyed()` are deprecated, since they are deprecated in the underlying Shibboleth libraries. See [#111](https://github.com/swedenconnect/opensaml-addons/issues/111).
 
+- With strict validation, [ResponseProcessorImpl](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/ResponseProcessorImpl.java) now enforces the requirements of the Web Browser SSO profile on the assertion: a bearer or holder-of-key subject confirmation with `NotOnOrAfter`, an audience restriction and an authentication statement. The assertion ID is also checked for replay. See [#116](https://github.com/swedenconnect/opensaml-addons/issues/116).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
