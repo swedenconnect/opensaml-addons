@@ -40,6 +40,8 @@
 
 - A boolean attribute value without a type, for example `TRUE`, was read as false unless it was written in lower case. A value without a type that only contains child elements is no longer returned as a string value. See [#130](https://github.com/swedenconnect/opensaml-addons/issues/130).
 
+- When the metadata of a provider was a single `EntityDescriptor`, listing the IdPs or SPs returned the entity regardless of its role. See [#142](https://github.com/swedenconnect/opensaml-addons/issues/142).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

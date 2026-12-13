@@ -61,6 +61,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Abstract base class for the {@link MetadataProvider} interface.
@@ -503,8 +504,8 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
       if (metadata == null) {
         return;
       }
-      if (metadata instanceof EntityDescriptor) {
-        this.iterator = Collections.singletonList((EntityDescriptor) metadata).iterator();
+      if (metadata instanceof final EntityDescriptor ed) {
+        this.iterator = Stream.of(ed).filter(filterRole(role)).iterator();
       }
       else if (metadata instanceof EntitiesDescriptor) {
         final List<EntityDescriptor> edList = setup((EntitiesDescriptor) metadata, role);
