@@ -83,6 +83,35 @@ public class StaticMetadataProviderTest extends BaseMetadataProviderTest {
     }
   }
 
+  @Test
+  void testRoleFilterSingleEntityDescriptor() throws Exception {
+    final EntitiesDescriptor metadata = (EntitiesDescriptor) XMLObjectSupport.unmarshallFromInputStream(
+        XMLObjectProviderRegistrySupport.getParserPool(),
+        new ClassPathResource("/metadata/sveleg-fedtest.xml").getInputStream());
+
+    final String sp = "https://eid.svelegtest.se/validation/testsp1";
+    final EntityDescriptor spDescriptor = XMLObjectSupport.cloneXMLObject(metadata.getEntityDescriptors().stream()
+        .filter(e -> sp.equals(e.getEntityID()))
+        .findFirst()
+        .orElseThrow());
+
+    final StaticMetadataProvider provider = new StaticMetadataProvider(spDescriptor);
+    try {
+      provider.initialize();
+      Assertions.assertTrue(provider.getIdentityProviders().isEmpty());
+      Assertions.assertEquals(1, provider.getServiceProviders().size());
+
+      int count = 0;
+      for (final EntityDescriptor ignored : provider.iterator()) {
+        count++;
+      }
+      Assertions.assertEquals(1, count);
+    }
+    finally {
+      provider.close();
+    }
+  }
+
   private static EntitiesDescriptor createMetadataWithExpiredEntity(final String entityId) throws Exception {
     final EntitiesDescriptor metadata = (EntitiesDescriptor) XMLObjectSupport.unmarshallFromInputStream(
         XMLObjectProviderRegistrySupport.getParserPool(),
