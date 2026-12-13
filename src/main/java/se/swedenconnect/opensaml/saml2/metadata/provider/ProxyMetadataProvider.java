@@ -28,6 +28,15 @@ import java.util.List;
 
 /**
  * A metadata provider that is constructed by assigning an OpenSAML {@link MetadataResolver} instance.
+ * <p>
+ * If the resolver already has a metadata filter installed, this filter is run before the filters of the provider.
+ * </p>
+ * <p>
+ * The provider is intended for batch resolvers, for example a {@code FilesystemMetadataResolver}. With a dynamic
+ * resolver, which fetches one entity at a time, {@link #getMetadata()}, {@link #getMetadataDOM()} and the
+ * {@code iterator}, {@code getIdentityProviders} and {@code getServiceProviders} methods only see the entity that was
+ * fetched last. Only {@code getEntityDescriptor} can be relied upon. Use {@link MDQMetadataProvider} for MDQ.
+ * </p>
  *
  * @author Martin Lindström (martin@idsec.se)
  */
@@ -76,18 +85,20 @@ public class ProxyMetadataProvider extends AbstractMetadataProvider {
       this.metadataResolver.setMetadataFilter(filter);
     }
     else {
+      // The filter installed in the resolver is put first, so that the provider's own filters, which end with the
+      // filter that saves the metadata, only see metadata that the installed filter has accepted.
       final List<MetadataFilter> chain = new ArrayList<>();
-      if (filter instanceof MetadataFilterChain) {
-        chain.addAll(((MetadataFilterChain) filter).getFilters());
-      }
-      else {
-        chain.add(filter);
-      }
       if (installedFilter instanceof MetadataFilterChain) {
         chain.addAll(((MetadataFilterChain) installedFilter).getFilters());
       }
       else {
         chain.add(installedFilter);
+      }
+      if (filter instanceof MetadataFilterChain) {
+        chain.addAll(((MetadataFilterChain) filter).getFilters());
+      }
+      else {
+        chain.add(filter);
       }
       final MetadataFilterChain newFilter = new MetadataFilterChain();
       newFilter.setFilters(chain);

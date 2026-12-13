@@ -28,6 +28,8 @@
 
 - The builders for requests and metadata failed when the same `Extensions` element was passed to more than one object. The element is now copied, as for the other elements. See [#124](https://github.com/swedenconnect/opensaml-addons/issues/124).
 
+- [ProxyMetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/ProxyMetadataProvider.java) could return metadata that the wrapped resolver's own filter had rejected, for example after a failed signature check. The resolver's filter now runs before the filters of the provider. See [#125](https://github.com/swedenconnect/opensaml-addons/issues/125).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

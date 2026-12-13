@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.saml.metadata.resolver.filter.FilterException;
 import org.opensaml.saml.metadata.resolver.filter.MetadataFilter;
 import org.opensaml.saml.metadata.resolver.filter.MetadataFilterChain;
 import org.opensaml.saml.metadata.resolver.filter.MetadataFilterContext;
@@ -99,6 +100,45 @@ public class ProxyMetadataProviderTest extends BaseMetadataProviderTest {
       if (provider.isInitialized()) {
         provider.close();
       }
+    }
+  }
+
+  @Test
+  void testInstalledFilterRunsFirst() throws Exception {
+    final Resource resource = new ClassPathResource("/metadata/sveleg-fedtest.xml");
+    final FilesystemMetadataResolver resolver = new FilesystemMetadataResolver(resource.getFile());
+    resolver.setId(resource.getFilename());
+    resolver.setParserPool(XMLObjectProviderRegistrySupport.getParserPool());
+
+    // An installed filter that rejects the metadata, for example a failed signature check.
+    final MetadataFilter rejectingFilter = new MetadataFilter() {
+      @Override
+      @Nonnull
+      public String getType() {
+        return "RejectingFilter";
+      }
+
+      @Override
+      public XMLObject filter(final XMLObject metadata, @Nonnull final MetadataFilterContext context)
+          throws FilterException {
+        throw new FilterException("Rejected");
+      }
+    };
+    resolver.setMetadataFilter(rejectingFilter);
+
+    final ProxyMetadataProvider provider = new ProxyMetadataProvider(resolver);
+    try {
+      provider.initialize();
+
+      final MetadataFilter installed = resolver.getMetadataFilter();
+      Assertions.assertInstanceOf(MetadataFilterChain.class, installed);
+      Assertions.assertSame(rejectingFilter, ((MetadataFilterChain) installed).getFilters().get(0));
+
+      // The rejected metadata must not have been saved by the provider.
+      Assertions.assertNull(provider.getMetadata());
+    }
+    finally {
+      provider.close();
     }
   }
 
