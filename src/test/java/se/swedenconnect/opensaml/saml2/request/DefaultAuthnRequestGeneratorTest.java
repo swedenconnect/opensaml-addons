@@ -15,8 +15,11 @@
  */
 package se.swedenconnect.opensaml.saml2.request;
 
+import net.shibboleth.shared.component.ComponentInitializationException;
+import net.shibboleth.shared.component.UninitializedComponentException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.metadata.resolver.MetadataResolver;
@@ -30,6 +33,8 @@ import se.swedenconnect.opensaml.saml2.metadata.build.IDPSSODescriptorBuilder;
 import se.swedenconnect.opensaml.saml2.metadata.build.SPSSODescriptorBuilder;
 import se.swedenconnect.opensaml.saml2.metadata.build.SingleSignOnServiceBuilder;
 import se.swedenconnect.opensaml.saml2.request.AuthnRequestGeneratorContext.HokRequirement;
+
+import java.util.Map;
 
 /**
  * Test cases for {@link DefaultAuthnRequestGenerator}.
@@ -110,6 +115,88 @@ class DefaultAuthnRequestGeneratorTest extends OpenSAMLTestBase {
     final RequestHttpObject<AuthnRequest> request =
         generator.generateAuthnRequest(idpMetadata, null, IF_AVAILABLE_CONTEXT);
     Assertions.assertEquals(IDP_SSO, request.getRequest().getDestination());
+  }
+
+  @Test
+  void testSpMetadataOnlyResolvedAtInitialization() throws Exception {
+    final EntityDescriptor spMetadata = createSpMetadata();
+    final MetadataResolver resolver = Mockito.mock(MetadataResolver.class);
+    Mockito.when(resolver.resolveSingle(ArgumentMatchers.any())).thenReturn(spMetadata).thenReturn(null);
+
+    final DefaultAuthnRequestGenerator generator = new DefaultAuthnRequestGenerator(SP_ENTITY_ID, null, resolver);
+    generator.initialize();
+
+    // The resolver no longer finds the SP metadata, but the metadata saved at initialization is used.
+    final RequestHttpObject<AuthnRequest> request =
+        generator.generateAuthnRequest(createIdpMetadata(), null, null);
+    Assertions.assertEquals(SP_ACS, request.getRequest().getAssertionConsumerServiceURL());
+  }
+
+  @Test
+  void testSpMetadataWithoutSaml2Descriptor() {
+    final EntityDescriptor spMetadata = EntityDescriptorBuilder.builder().entityID(SP_ENTITY_ID).build();
+    final DefaultAuthnRequestGenerator generator =
+        new DefaultAuthnRequestGenerator(spMetadata, null, Mockito.mock(MetadataResolver.class));
+    Assertions.assertThrows(ComponentInitializationException.class, generator::initialize);
+  }
+
+  @Test
+  void testNotInitialized() {
+    final DefaultAuthnRequestGenerator generator =
+        new DefaultAuthnRequestGenerator(createSpMetadata(), null, Mockito.mock(MetadataResolver.class));
+    Assertions.assertThrows(UninitializedComponentException.class,
+        () -> generator.generateAuthnRequest(createIdpMetadata(), null, null));
+  }
+
+  @Test
+  void testUnknownIdp() throws Exception {
+    final DefaultAuthnRequestGenerator generator =
+        new DefaultAuthnRequestGenerator(createSpMetadata(), null, Mockito.mock(MetadataResolver.class));
+    generator.initialize();
+
+    final RequestGenerationException e = Assertions.assertThrows(RequestGenerationException.class,
+        () -> generator.generateAuthnRequest("https://unknown.example.com", null, null));
+    Assertions.assertTrue(e.getMessage().contains("https://unknown.example.com"));
+  }
+
+  @Test
+  void testRequestParametersForEndpointWithQuery() throws Exception {
+    final EntityDescriptor idpMetadata = EntityDescriptorBuilder.builder()
+        .entityID("https://idp.example.com")
+        .ssoDescriptor(IDPSSODescriptorBuilder.builder()
+            .singleSignOnServices(
+                SingleSignOnServiceBuilder.builder().redirectBinding().location(IDP_SSO + "?foo&a=1&a=2").build())
+            .build())
+        .build();
+
+    final DefaultAuthnRequestGenerator generator =
+        new DefaultAuthnRequestGenerator(createSpMetadata(), null, Mockito.mock(MetadataResolver.class));
+    generator.initialize();
+
+    final Map<String, String> parameters =
+        generator.generateAuthnRequest(idpMetadata, null, null).getRequestParameters();
+    Assertions.assertEquals("", parameters.get("foo"));
+    Assertions.assertEquals("1", parameters.get("a"));
+    Assertions.assertNotNull(parameters.get("SAMLRequest"));
+  }
+
+  private static EntityDescriptor createSpMetadata() {
+    return EntityDescriptorBuilder.builder()
+        .entityID(SP_ENTITY_ID)
+        .ssoDescriptor(SPSSODescriptorBuilder.builder()
+            .assertionConsumerServices(
+                AssertionConsumerServiceBuilder.builder().postBinding().location(SP_ACS).index(0).build())
+            .build())
+        .build();
+  }
+
+  private static EntityDescriptor createIdpMetadata() {
+    return EntityDescriptorBuilder.builder()
+        .entityID("https://idp.example.com")
+        .ssoDescriptor(IDPSSODescriptorBuilder.builder()
+            .singleSignOnServices(SingleSignOnServiceBuilder.builder().redirectBinding().location(IDP_SSO).build())
+            .build())
+        .build();
   }
 
 }

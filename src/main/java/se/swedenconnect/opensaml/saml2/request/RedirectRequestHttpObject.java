@@ -44,9 +44,10 @@ import se.swedenconnect.opensaml.xmlsec.signature.support.SAMLObjectSigner;
 import java.net.MalformedURLException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 /**
  * A RequestHttpObject for sending using HTTP GET (redirect binding).
@@ -251,8 +252,12 @@ public class RedirectRequestHttpObject<T extends RequestAbstractType> extends HT
       try {
         final URLBuilder urlBuilder = new URLBuilder(this.getSendUrl());
         final List<Pair<String, String>> queryParams = urlBuilder.getQueryParams();
-        this.requestParameters = queryParams.stream()
-            .collect(Collectors.toMap(Pair::getFirst, Pair::getSecond));
+        final Map<String, String> parameters = new LinkedHashMap<>();
+        for (final Pair<String, String> p : queryParams) {
+          // A parameter without a value gets an empty value, and for a repeated parameter the first value is kept.
+          parameters.putIfAbsent(p.getFirst(), Optional.ofNullable(p.getSecond()).orElse(""));
+        }
+        this.requestParameters = parameters;
       }
       catch (final MalformedURLException e) {
         throw new RuntimeException("Invalid endpoint", e);

@@ -24,6 +24,8 @@
 
 - An authentication request was sent unsigned without any error when no signature algorithm could be used with the signing credential. Generating the request now fails if the IdP wants signed requests, and otherwise a warning is logged. A warning is also logged when the request is signed with an algorithm that the IdP does not list in its metadata. See [#122](https://github.com/swedenconnect/opensaml-addons/issues/122).
 
+- Generating an authentication request could fail with a `NullPointerException` if the SP's own metadata was no longer found in the federation metadata, or if the IdP's SSO endpoint URL contained a query parameter without a value or a repeated parameter. The SP metadata is now read once, when the generator is initialized. See [#123](https://github.com/swedenconnect/opensaml-addons/issues/123).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

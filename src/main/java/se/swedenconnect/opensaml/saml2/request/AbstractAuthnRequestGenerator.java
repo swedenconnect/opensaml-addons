@@ -101,13 +101,21 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
     if (this.cachedSpMetadata == null) {
       throw new ComponentInitializationException("No SP metadata is available");
     }
+    if (this.cachedSpMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS) == null) {
+      throw new ComponentInitializationException("SP metadata has no SAML 2.0 SPSSODescriptor");
+    }
   }
 
   /** {@inheritDoc} */
   @Override
   public RequestHttpObject<AuthnRequest> generateAuthnRequest(final String idpEntityID,
       final String relayState, final AuthnRequestGeneratorContext context) throws RequestGenerationException {
-    return this.generateAuthnRequest(this.getIdpMetadata(idpEntityID), relayState, context);
+    this.checkComponentActive();
+    final EntityDescriptor idp = this.getIdpMetadata(idpEntityID);
+    if (idp == null) {
+      throw new RequestGenerationException("No metadata is available for IdP " + idpEntityID);
+    }
+    return this.generateAuthnRequest(idp, relayState, context);
   }
 
   /** {@inheritDoc} */
@@ -115,6 +123,7 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
   public RequestHttpObject<AuthnRequest> generateAuthnRequest(final EntityDescriptor idp,
       final String relayState, final AuthnRequestGeneratorContext context) throws RequestGenerationException {
 
+    this.checkComponentActive();
     if (idp == null) {
       throw new RequestGenerationException("No metadata is available for IdP");
     }
@@ -126,7 +135,7 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
         : new AuthnRequestGeneratorContext() {
         };
 
-    final SPSSODescriptor spDescriptor = this.getSpMetadata().getSPSSODescriptor(SAMLConstants.SAML20P_NS);
+    final SPSSODescriptor spDescriptor = this.cachedSpMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS);
 
     // Make some checks about the holder of key requirement ...
     // If the hok-requirement states that HoK must be used, we ensure that the SP
@@ -279,7 +288,8 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
   }
 
   /**
-   * Gets the metadata for the SP that this generator services.
+   * Gets the metadata for the SP that this generator services. The method is invoked once, when the generator is
+   * initialized, and the returned metadata is used for all requests.
    *
    * @return the SP metadata, or null if no metadata is found
    */
@@ -332,8 +342,8 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
     }
     catch (final MessageEncodingException | SignatureException e) {
       final String msg = "Failed to encode/sign request for transport";
-      log.error(msg, e);
-      throw new RequestGenerationException(msg);
+      log.debug(msg, e);
+      throw new RequestGenerationException(msg, e);
     }
   }
 
@@ -344,7 +354,7 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
    * @return a list of possible endpoints
    */
   protected List<AssertionConsumerService> getPossibleAssertionConsumerServices(final boolean hokActive) {
-    final SPSSODescriptor descriptor = this.getSpMetadata().getSPSSODescriptor(SAMLConstants.SAML20P_NS);
+    final SPSSODescriptor descriptor = this.cachedSpMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS);
     if (hokActive) {
       return HolderOfKeyMetadataSupport.getHokAssertionConsumerServices(descriptor);
     }
@@ -391,7 +401,7 @@ public abstract class AbstractAuthnRequestGenerator extends AbstractInitializabl
 
     if (useHok && HokRequirement.IF_AVAILABLE == context.getHokRequirement()
         && HolderOfKeyMetadataSupport.getHokAssertionConsumerServices(
-        this.getSpMetadata().getSPSSODescriptor(SAMLConstants.SAML20P_NS)).isEmpty()) {
+        this.cachedSpMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS)).isEmpty()) {
       log.debug("SP does not have an AssertionConsumerService for Holder-of-key - using normal WebSSO Profile");
       useHok = false;
     }
