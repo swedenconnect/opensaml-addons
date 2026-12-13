@@ -186,7 +186,8 @@ public class MDQMetadataProvider extends AbstractMetadataProvider {
   @Override
   protected void initializeMetadataResolver() throws ComponentInitializationException {
     HTTPMetadataProvider.warnIfUntrusted(this.metadataBaseUrl, this.defaultHttpClient != null,
-        this.getSignatureVerificationCertificates() == null);
+        this.getSignatureVerificationCertificates() == null
+            || this.getSignatureVerificationCertificates().isEmpty());
     this.resolver.initialize();
   }
 

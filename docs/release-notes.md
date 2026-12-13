@@ -36,6 +36,8 @@
 
 - Concurrent calls to `getMetadataDOM()` of a metadata provider, or to `cloneDescriptor()` of a metadata container while it was being updated, could give wrong results or exceptions. These calls are now synchronized. See [#128](https://github.com/swedenconnect/opensaml-addons/issues/128).
 
+- Signing a metadata container that has no signing credential now fails with a clear error, instead of returning the metadata unsigned or removing its existing signature. A warning is now also logged when metadata is downloaded without protection and the list of signature verification certificates is empty. See [#129](https://github.com/swedenconnect/opensaml-addons/issues/129).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

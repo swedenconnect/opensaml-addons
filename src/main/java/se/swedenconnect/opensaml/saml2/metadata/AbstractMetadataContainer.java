@@ -156,6 +156,10 @@ public abstract class AbstractMetadataContainer<T extends TimeBoundSAMLObject & 
   @Override
   public synchronized T sign() throws SignatureException, MarshallingException {
 
+    if (this.signatureCredentials == null) {
+      throw new SignatureException("No signing credential is configured - cannot sign descriptor");
+    }
+
     log.trace("Signing descriptor '{}' ...", this.getLogString(this.descriptor));
 
     if (this.getID(this.descriptor) == null || this.descriptor.getValidUntil() == null) {
