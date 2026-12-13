@@ -33,6 +33,8 @@ import org.opensaml.saml.saml2.core.Statement;
 import org.opensaml.saml.saml2.core.Subject;
 import org.opensaml.saml.saml2.core.SubjectConfirmation;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
+import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
 import org.opensaml.xmlsec.signature.support.SignaturePrevalidator;
 import org.opensaml.xmlsec.signature.support.SignatureTrustEngine;
 import org.slf4j.Logger;
@@ -123,7 +125,7 @@ public class AssertionValidator extends AbstractSignableObjectValidator<Assertio
   protected Map<QName, ConditionValidator> conditionValidators;
 
   /** Registered {@link Statement} validators. */
-  private final Map<QName, StatementValidator> statementValidators;
+  protected Map<QName, StatementValidator> statementValidators;
 
   /**
    * Constructor.
@@ -397,7 +399,15 @@ public class AssertionValidator extends AbstractSignableObjectValidator<Assertio
         return ValidationResult.INDETERMINATE;
       }
 
-      hokActive = idpMetadata.getIDPSSODescriptor(SAMLConstants.SAML20P_NS).getSingleSignOnServices().stream()
+      final IDPSSODescriptor idpDescriptor = idpMetadata.getIDPSSODescriptor(SAMLConstants.SAML20P_NS);
+      if (idpDescriptor == null) {
+        final String msg = "Could not determine if Holder-of-key profile is active. IdP metadata has no SAML 2.0 "
+            + "IDPSSODescriptor";
+        log.debug(msg);
+        context.getValidationFailureMessages().add(msg);
+        return ValidationResult.INVALID;
+      }
+      hokActive = idpDescriptor.getSingleSignOnServices().stream()
           .filter(s -> s.getLocation() != null && s.getLocation().equals(destination))
           .anyMatch(HolderOfKeyMetadataSupport::isHoKSingleSignOnService);
 
@@ -417,7 +427,15 @@ public class AssertionValidator extends AbstractSignableObjectValidator<Assertio
         return ValidationResult.INDETERMINATE;
       }
 
-      if (spMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS).getAssertionConsumerServices().stream()
+      final SPSSODescriptor spDescriptor = spMetadata.getSPSSODescriptor(SAMLConstants.SAML20P_NS);
+      if (spDescriptor == null) {
+        final String msg = "Could not determine if Holder-of-key profile is active. SP metadata has no SAML 2.0 "
+            + "SPSSODescriptor";
+        log.debug(msg);
+        context.getValidationFailureMessages().add(msg);
+        return ValidationResult.INVALID;
+      }
+      if (spDescriptor.getAssertionConsumerServices().stream()
           .filter(s -> receiveUrl.equals(s.getLocation()))
           .filter(HolderOfKeyMetadataSupport::isHoKAssertionConsumerService)
           .findFirst().isEmpty()) {

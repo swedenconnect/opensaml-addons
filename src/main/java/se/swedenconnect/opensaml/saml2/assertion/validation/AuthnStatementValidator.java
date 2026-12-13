@@ -246,7 +246,7 @@ public class AuthnStatementValidator extends org.opensaml.saml.saml2.assertion.i
         return (Duration) object;
       }
       else if (object instanceof Long) {
-        DeprecationSupport.warn(ObjectType.CONFIGURATION, AUTHN_REQUEST_ISSUE_INSTANT, null, Duration.class.getName());
+        DeprecationSupport.warn(ObjectType.CONFIGURATION, MAX_ACCEPTED_SSO_SESSION_TIME, null, Duration.class.getName());
         return Duration.ofMillis((Long) object);
       }
     }

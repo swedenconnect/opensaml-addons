@@ -20,6 +20,8 @@
 
 - [InMemoryReplayChecker](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/replay/InMemoryReplayChecker.java) accepted an ID twice in a row after it had expired. See [#118](https://github.com/swedenconnect/opensaml-addons/issues/118).
 
+- Validation of an assertion failed with a `NullPointerException` instead of a validation error when the IdP or SP metadata did not have a SAML 2.0 role descriptor and the Holder-of-key check was performed. See [#121](https://github.com/swedenconnect/opensaml-addons/issues/121).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
