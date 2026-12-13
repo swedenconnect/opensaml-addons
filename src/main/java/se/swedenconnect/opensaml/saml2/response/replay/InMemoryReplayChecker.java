@@ -49,19 +49,13 @@ public class InMemoryReplayChecker implements MessageReplayChecker {
   @Override
   public synchronized void checkReplay(final String id) throws MessageReplayException {
     final Long e = this.cache.get(id);
-    if (e == null) {
-      this.cache.put(id, this.replayCacheExpiration + System.currentTimeMillis());
+    if (e != null && System.currentTimeMillis() < e) {
+      final String msg = String.format("Replay check of ID '%s' failed", id);
+      log.warn(msg);
+      throw new MessageReplayException(msg);
     }
-    else {
-      if (System.currentTimeMillis() < e) {
-        final String msg = String.format("Replay check of ID '%s' failed", id);
-        log.warn(msg);
-        throw new MessageReplayException(msg);
-      }
-      else {
-        this.cache.remove(id);
-      }
-    }
+    // Store the ID, also if it was found but had expired.
+    this.cache.put(id, this.replayCacheExpiration + System.currentTimeMillis());
     log.debug("Message replay check of ID '{}' succeeded", id);
     if (this.cache.size() > MAX_SIZE) {
       final long now = System.currentTimeMillis();
