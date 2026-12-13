@@ -252,4 +252,114 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
   }
 
+  @Test
+  void testUnsupportedSetters() {
+    final CompositeMetadataProvider provider = new CompositeMetadataProvider("Composite", List.of());
+    Assertions.assertThrows(UnsupportedOperationException.class,
+        () -> provider.setSignatureVerificationCertificates(List.of()));
+    Assertions.assertThrows(UnsupportedOperationException.class, () -> provider.setKeepOnlySpAndIdps(true));
+  }
+
+  @Test
+  void testRebuildWhenValidityHasPassed() throws Exception {
+    final CompositeMetadataProvider provider =
+        new CompositeMetadataProvider("Composite", List.of(new FilesystemMetadataProvider(part1.getFile())));
+    provider.setValidity(Duration.ofMillis(200));
+    try {
+      provider.initialize();
+      final XMLObject metadata1 = provider.getMetadata();
+      Thread.sleep(300);
+      final EntitiesDescriptor metadata2 = (EntitiesDescriptor) provider.getMetadata();
+      Assertions.assertNotSame(metadata1, metadata2);
+      Assertions.assertTrue(metadata2.getValidUntil().isAfter(Instant.now()));
+    }
+    finally {
+      provider.close();
+    }
+  }
+
+  @Test
+  void testExpiredProviderFirst() throws Exception {
+    final Instant nextWeek = Instant.now().plus(7, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+    final CompositeMetadataProvider provider = new CompositeMetadataProvider("Composite", List.of(
+        createStaticProvider(TEST_IDP, Instant.now().minus(1, ChronoUnit.DAYS)),
+        createStaticProvider(TEST_SP, nextWeek)));
+    try {
+      provider.initialize();
+      Assertions.assertEquals(nextWeek, ((EntitiesDescriptor) provider.getMetadata()).getValidUntil());
+    }
+    finally {
+      provider.close();
+    }
+  }
+
+  @Test
+  void testAllProvidersExpired() throws Exception {
+    final Instant yesterday = Instant.now().minus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+    final CompositeMetadataProvider provider = new CompositeMetadataProvider("Composite", List.of(
+        createStaticProvider(TEST_IDP, yesterday.minus(1, ChronoUnit.DAYS)),
+        createStaticProvider(TEST_SP, yesterday)));
+    try {
+      provider.initialize();
+      final EntitiesDescriptor metadata = (EntitiesDescriptor) provider.getMetadata();
+      Assertions.assertEquals(yesterday, metadata.getValidUntil());
+
+      // The expired metadata should not be rebuilt on each call.
+      Assertions.assertSame(metadata, provider.getMetadata());
+    }
+    finally {
+      provider.close();
+    }
+  }
+
+  @Test
+  void testRebuildWhenProviderLastUpdateChanges() throws Exception {
+    final Instant start = Instant.now().minus(1, ChronoUnit.HOURS);
+    final ControlledLastUpdateProvider underlying = new ControlledLastUpdateProvider(
+        (EntitiesDescriptor) XMLObjectSupport.cloneXMLObject(entireMetadataProvider.getMetadata()), start);
+    final CompositeMetadataProvider provider = new CompositeMetadataProvider("Composite", List.of(underlying));
+    try {
+      provider.initialize();
+      final XMLObject metadata1 = provider.getMetadata();
+
+      // The provider reports a new last update time that is still before the time when the composite was built,
+      // as when a refresh started before the composite was built.
+      underlying.lastUpdate = start.plus(1, ChronoUnit.MINUTES);
+      Assertions.assertNotSame(metadata1, provider.getMetadata());
+    }
+    finally {
+      provider.close();
+    }
+  }
+
+  private static StaticMetadataProvider createStaticProvider(final String entityId, final Instant validUntil)
+      throws Exception {
+    final EntitiesDescriptor entities =
+        (EntitiesDescriptor) XMLObjectSupport.buildXMLObject(EntitiesDescriptor.DEFAULT_ELEMENT_NAME);
+    entities.setValidUntil(validUntil);
+    entities.getEntityDescriptors().add(
+        XMLObjectSupport.cloneXMLObject(entireMetadataProvider.getEntityDescriptor(entityId)));
+    final StaticMetadataProvider provider = new StaticMetadataProvider(entities);
+    provider.setRequireValidMetadata(false);
+    return provider;
+  }
+
+  /**
+   * A provider whose last update time is set by the test.
+   */
+  private static class ControlledLastUpdateProvider extends StaticMetadataProvider {
+
+    Instant lastUpdate;
+
+    ControlledLastUpdateProvider(final EntitiesDescriptor metadata, final Instant lastUpdate) throws Exception {
+      super(metadata);
+      this.lastUpdate = lastUpdate;
+    }
+
+    @Override
+    public Instant getLastUpdate() {
+      return this.lastUpdate;
+    }
+  }
+
 }

@@ -78,8 +78,14 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
   /** The downloaded metadata from all providers. */
   private EntitiesDescriptor compositeMetadata;
 
-  /** A timestamp for when the {@code compositeMetadata} was put together. */
-  private Instant compositeMetadataCreationTime;
+  /** The last update times of the underlying providers when the {@code compositeMetadata} was put together. */
+  private List<Instant> providerLastUpdates;
+
+  /**
+   * Whether the {@code compositeMetadata} should be put together again when its {@code validUntil} has passed. This is
+   * the case if the {@code validUntil} was in the future when the metadata was put together.
+   */
+  private boolean rebuildWhenExpired;
 
   /** Generates ID. */
   private final RandomIdentifierGenerationStrategy idGenerator;
@@ -152,13 +158,29 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
       return null;
     }
 
-    // Time to collect new metadata from the providers?
+    // Time to collect new metadata from the providers? This is the case if any of the providers has been updated
+    // since the metadata was put together, or if the metadata has expired and a new collection gives a later
+    // validUntil.
     //
-    if (this.compositeMetadata == null || this.compositeMetadataCreationTime.isBefore(lastUpdate)) {
+    if (this.compositeMetadata == null
+        || !this.getProviderLastUpdates().equals(this.providerLastUpdates)
+        || (this.rebuildWhenExpired && this.compositeMetadata.getValidUntil() != null
+        && !this.compositeMetadata.getValidUntil().isAfter(Instant.now()))) {
 
       this.collectMetadata();
     }
     return this.compositeMetadata;
+  }
+
+  /**
+   * Gets the last update times of the underlying providers.
+   *
+   * @return a list of last update times (in the same order as the providers)
+   */
+  private List<Instant> getProviderLastUpdates() {
+    return this.metadataProviders.stream()
+        .map(MetadataProvider::getLastUpdate)
+        .collect(Collectors.toList());
   }
 
   /**
@@ -168,6 +190,10 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
 
     log.debug("Collecting composite metadata for {} ...", this.getID());
 
+    // Saved before collecting, so that an update during the collection leads to a new collection.
+    final List<Instant> lastUpdates = this.getProviderLastUpdates();
+    final Instant now = Instant.now();
+
     final List<String> entityIds = new ArrayList<>();
 
     final EntitiesDescriptor metadata =
@@ -175,8 +201,13 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
     metadata.setName(this.getID());
     metadata.setID("metadata_" + this.idGenerator.generateIdentifier(true));
 
+    // The validUntil and cacheDuration are calculated from the providers whose metadata has not expired. If the
+    // metadata of all providers has expired, the latest validUntil is used.
     Instant calculatedValidUntil = null;
     Duration calculatedCacheDuration = null;
+    boolean anyUnexpired = false;
+    Instant latestExpiredValidUntil = null;
+    Duration expiredCacheDuration = null;
 
     for (final MetadataProvider provider : this.metadataProviders) {
       if (this.validity == null || this.cacheDuration == null) {
@@ -187,15 +218,21 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
             continue;
           }
           final Instant providerValidUntil = ((TimeBoundSAMLObject) providerMetadata).getValidUntil();
-          if (calculatedValidUntil == null
-              || (providerValidUntil != null && providerValidUntil.isBefore(calculatedValidUntil)
-              && providerValidUntil.isAfter(Instant.now()))) {
-            calculatedValidUntil = providerValidUntil;
-          }
           final Duration providerCacheDuration = ((CacheableSAMLObject) providerMetadata).getCacheDuration();
-          if (calculatedCacheDuration == null
-              || (providerCacheDuration != null && providerCacheDuration.compareTo(calculatedCacheDuration) < 1)) {
-            calculatedCacheDuration = providerCacheDuration;
+          if (providerValidUntil != null && !providerValidUntil.isAfter(now)) {
+            log.debug("Metadata from provider '{}' has expired", provider.getID());
+            if (latestExpiredValidUntil == null || providerValidUntil.isAfter(latestExpiredValidUntil)) {
+              latestExpiredValidUntil = providerValidUntil;
+            }
+            expiredCacheDuration = min(expiredCacheDuration, providerCacheDuration);
+          }
+          else {
+            anyUnexpired = true;
+            if (providerValidUntil != null
+                && (calculatedValidUntil == null || providerValidUntil.isBefore(calculatedValidUntil))) {
+              calculatedValidUntil = providerValidUntil;
+            }
+            calculatedCacheDuration = min(calculatedCacheDuration, providerCacheDuration);
           }
         }
         catch (final ResolverException e) {
@@ -233,21 +270,39 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
     // Set the cacheDuration and validUntil
     //
     if (this.validity != null) {
-      metadata.setValidUntil(Instant.now().plus(this.validity));
+      metadata.setValidUntil(now.plus(this.validity));
     }
     else {
-      metadata.setValidUntil(calculatedValidUntil);
+      metadata.setValidUntil(anyUnexpired ? calculatedValidUntil : latestExpiredValidUntil);
     }
     if (this.cacheDuration != null) {
       metadata.setCacheDuration(this.cacheDuration);
     }
     else {
-      metadata.setCacheDuration(calculatedCacheDuration);
+      metadata.setCacheDuration(anyUnexpired ? calculatedCacheDuration : expiredCacheDuration);
     }
 
-    this.compositeMetadataCreationTime = Instant.now();
+    this.providerLastUpdates = lastUpdates;
+    this.rebuildWhenExpired = metadata.getValidUntil() != null && metadata.getValidUntil().isAfter(now);
     this.compositeMetadata = metadata;
     log.info("Composite metadata for {} collected and compiled into EntitiesDescriptor", this.getID());
+  }
+
+  /**
+   * Returns the smallest of the two durations, ignoring {@code null} values.
+   *
+   * @param d1 the first duration (may be null)
+   * @param d2 the second duration (may be null)
+   * @return the smallest duration, or null if both are null
+   */
+  private static Duration min(final Duration d1, final Duration d2) {
+    if (d1 == null) {
+      return d2;
+    }
+    if (d2 == null) {
+      return d1;
+    }
+    return d1.compareTo(d2) <= 0 ? d1 : d2;
   }
 
   /** {@inheritDoc} */
@@ -397,6 +452,26 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
   public void setSignatureVerificationCertificate(final X509Certificate signatureVerificationCertificate) {
     throw new UnsupportedOperationException(
         "Cannot configure 'signatureVerificationCertificate' for a CompositeMetadataResolver");
+  }
+
+  /**
+   * It is not possible to set configuration for metadata for a {@code CompositeMetadataResolver}. This should be done
+   * on each of the underlying resolvers.
+   */
+  @Override
+  public void setSignatureVerificationCertificates(final List<X509Certificate> signatureVerificationCertificates) {
+    throw new UnsupportedOperationException(
+        "Cannot configure 'signatureVerificationCertificates' for a CompositeMetadataResolver");
+  }
+
+  /**
+   * It is not possible to set configuration for metadata for a {@code CompositeMetadataResolver}. This should be done
+   * on each of the underlying resolvers.
+   */
+  @Override
+  public void setKeepOnlySpAndIdps(final boolean keepOnlySpAndIdps) {
+    throw new UnsupportedOperationException(
+        "Cannot configure 'keepOnlySpAndIdps' for a CompositeMetadataResolver");
   }
 
   /**
