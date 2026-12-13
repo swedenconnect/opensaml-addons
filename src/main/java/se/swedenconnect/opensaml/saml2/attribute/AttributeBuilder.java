@@ -211,6 +211,10 @@ public class AttributeBuilder extends AbstractSAMLObjectBuilder<Attribute> {
    * Creates an {@code AttributeValue} object of the given class. The type of the attribute value will be the field that
    * is declared as {@code TYPE_NAME} of the given class.
    * <p>
+   * The class must declare the {@code TYPE_NAME} field itself. For other classes, use
+   * {@link #createValueObject(QName, Class)}.
+   * </p>
+   * <p>
    * After the object has been constructed, its setter methods should be called to setup the value object before adding
    * it to the attribute itself.
    * </p>

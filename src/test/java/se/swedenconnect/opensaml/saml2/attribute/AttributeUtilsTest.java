@@ -296,4 +296,60 @@ public class AttributeUtilsTest extends OpenSAMLTestBase {
     Assertions.assertEquals(AttributeBuilderTest.ATTRIBUTE_NAME_SN, attr.getName());
   }
 
+  @Test
+  void testBooleanNoType() throws Exception {
+    final Attribute attribute = unmarshall(new ByteArrayInputStream(attributeXml(
+        "TRUE", " true ", "1", "False", "0", "yes").getBytes()), Attribute.class);
+
+    final List<XSBooleanValue> values = AttributeUtils.getAttributeValues(attribute, XSBoolean.class).stream()
+        .map(XSBoolean::getValue)
+        .toList();
+    Assertions.assertEquals(5, values.size());
+    Assertions.assertEquals(List.of(true, true, true, false, false),
+        values.stream().map(XSBooleanValue::getValue).toList());
+    Assertions.assertTrue(values.get(2).isNumericRepresentation());
+    Assertions.assertFalse(values.get(0).isNumericRepresentation());
+  }
+
+  @Test
+  void testIntegerNoTypeWithWhitespace() throws Exception {
+    final Attribute attribute =
+        unmarshall(new ByteArrayInputStream(attributeXml(" 42 ").getBytes()), Attribute.class);
+    Assertions.assertEquals(42, AttributeUtils.getAttributeValue(attribute, XSInteger.class).getValue());
+  }
+
+  @Test
+  void testStringNoTypeWithoutText() throws Exception {
+    final String xml = "<saml2:Attribute Name=\"urn:example:attr\" "
+        + "xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\">"
+        + "<saml2:AttributeValue><ex:child xmlns:ex=\"urn:example\"/></saml2:AttributeValue>"
+        + "</saml2:Attribute>";
+    final Attribute attribute = unmarshall(new ByteArrayInputStream(xml.getBytes()), Attribute.class);
+    Assertions.assertTrue(AttributeUtils.getAttributeStringValues(attribute).isEmpty());
+  }
+
+  @Test
+  void testEmptyStringValueNoType() throws Exception {
+    final Attribute attribute = unmarshall(new ByteArrayInputStream(attributeXml("").getBytes()), Attribute.class);
+    final List<String> values = AttributeUtils.getAttributeStringValues(attribute);
+    Assertions.assertEquals(1, values.size());
+    Assertions.assertNull(values.get(0));
+  }
+
+  @Test
+  void testInvalidDateNoType() throws Exception {
+    final Attribute attribute =
+        unmarshall(new ByteArrayInputStream(attributeXml("not-a-date", "   ").getBytes()), Attribute.class);
+    Assertions.assertTrue(AttributeUtils.getAttributeValues(attribute, XSDateTime.class).isEmpty());
+  }
+
+  private static String attributeXml(final String... values) {
+    final StringBuilder sb = new StringBuilder("<saml2:Attribute Name=\"urn:example:attr\" "
+        + "xmlns:saml2=\"urn:oasis:names:tc:SAML:2.0:assertion\">");
+    for (final String v : values) {
+      sb.append("<saml2:AttributeValue>").append(v).append("</saml2:AttributeValue>");
+    }
+    return sb.append("</saml2:Attribute>").toString();
+  }
+
 }
