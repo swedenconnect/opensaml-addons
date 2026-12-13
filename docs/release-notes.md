@@ -30,6 +30,8 @@
 
 - [ProxyMetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/ProxyMetadataProvider.java) could return metadata that the wrapped resolver's own filter had rejected, for example after a failed signature check. The resolver's filter now runs before the filters of the provider. See [#125](https://github.com/swedenconnect/opensaml-addons/issues/125).
 
+- Fixes in [CompositeMetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/CompositeMetadataProvider.java): signature verification certificates given as a list were silently ignored and now give an error, the composite metadata is put together again when it has expired, updates of an underlying provider are no longer missed, and an expired provider no longer makes the composite metadata expired. See [#126](https://github.com/swedenconnect/opensaml-addons/issues/126).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
