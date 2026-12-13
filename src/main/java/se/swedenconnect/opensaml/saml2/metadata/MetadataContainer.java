@@ -76,7 +76,7 @@ public interface MetadataContainer<T extends TimeBoundSAMLObject & SignableSAMLO
    * Signs the encapsulated descriptor using the signature credentials configured for this object.
    *
    * @return a reference to the resulting descriptor object
-   * @throws SignatureException for signature errors
+   * @throws SignatureException for signature errors, or if no signature credentials are configured
    * @throws MarshallingException for marshalling errors
    * @see #update(boolean)
    */

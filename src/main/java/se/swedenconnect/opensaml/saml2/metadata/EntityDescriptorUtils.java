@@ -28,6 +28,8 @@ import org.opensaml.security.credential.UsageType;
 import org.opensaml.security.x509.BasicX509Credential;
 import org.opensaml.security.x509.X509Credential;
 import org.opensaml.xmlsec.signature.X509Data;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import se.swedenconnect.opensaml.saml2.attribute.AttributeConstants;
 import se.swedenconnect.opensaml.saml2.attribute.AttributeUtils;
 
@@ -48,6 +50,9 @@ import java.util.stream.Collectors;
  * @author Martin Lindström (martin@idsec.se)
  */
 public class EntityDescriptorUtils {
+
+  /** Logging instance. */
+  private static final Logger log = LoggerFactory.getLogger(EntityDescriptorUtils.class);
 
   /** Factory for creating certificates. */
   private static final CertificateFactory certFactory;
@@ -153,7 +158,8 @@ public class EntityDescriptorUtils {
               creds.add(new BasicX509Credential((X509Certificate) certFactory.generateCertificate(
                   new ByteArrayInputStream(Base64.getMimeDecoder().decode(cert.getValue())))));
             }
-            catch (final Exception ignored) {
+            catch (final Exception e) {
+              log.debug("Failed to decode certificate from metadata - {}", e.getMessage(), e);
             }
           }
         }

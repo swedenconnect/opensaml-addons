@@ -30,7 +30,6 @@ import org.opensaml.saml.metadata.resolver.MetadataResolver;
 import org.opensaml.saml.metadata.resolver.filter.MetadataFilter;
 import org.opensaml.saml.metadata.resolver.impl.FileBackedHTTPMetadataResolver;
 import org.opensaml.saml.metadata.resolver.impl.HTTPMetadataResolver;
-import org.opensaml.security.httpclient.HttpClientSecurityParameters;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -115,8 +114,7 @@ public class HTTPMetadataProvider extends AbstractMetadataProvider {
    * Creates a default {@link HttpClient} instance that uses system properties and sets a SSLSocketFactory that is
    * configured in a "no trust" mode, meaning that all peer certificates are accepted and no hostname check is made.
    * <p>
-   * TLS security parameters, such as a trust engine, may later be added by assigning a configured
-   * {@link HttpClientSecurityParameters} instance in the constructor.
+   * To validate the TLS server certificate, create the provider with a configured {@code HttpClient} instead.
    * </p>
    *
    * @return a default {@code HttpClient} instance
@@ -198,7 +196,8 @@ public class HTTPMetadataProvider extends AbstractMetadataProvider {
   protected void initializeMetadataResolver() throws ComponentInitializationException {
 
     warnIfUntrusted(this.metadataResolver.getMetadataURI(), this.defaultHttpClient != null,
-        this.getSignatureVerificationCertificates() == null);
+        this.getSignatureVerificationCertificates() == null
+            || this.getSignatureVerificationCertificates().isEmpty());
 
     this.metadataResolver.initialize();
   }
