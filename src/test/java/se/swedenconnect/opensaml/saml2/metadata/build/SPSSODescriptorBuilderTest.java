@@ -17,9 +17,13 @@ package se.swedenconnect.opensaml.saml2.metadata.build;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.opensaml.core.xml.util.XMLObjectSupport;
+import org.opensaml.saml.ext.saml2alg.SigningMethod;
 import org.opensaml.saml.saml2.metadata.AttributeConsumingService;
+import org.opensaml.saml.saml2.metadata.Extensions;
 import org.opensaml.saml.saml2.metadata.RequestedAttribute;
 import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import se.swedenconnect.opensaml.OpenSAMLTestBase;
 
 import java.util.List;
@@ -44,6 +48,19 @@ class SPSSODescriptorBuilderTest extends OpenSAMLTestBase {
         .wantAssertionsSigned(true)
         .build();
     Assertions.assertTrue(descriptor.getAttributeConsumingServices().isEmpty());
+  }
+
+  @Test
+  void testExtensionsCanBeReused() {
+    final SigningMethod signingMethod =
+        (SigningMethod) XMLObjectSupport.buildXMLObject(SigningMethod.DEFAULT_ELEMENT_NAME);
+    signingMethod.setAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
+    final Extensions extensions = ExtensionsBuilder.builder().extensions(signingMethod).build();
+
+    final SPSSODescriptor sp1 = SPSSODescriptorBuilder.builder().extensions(extensions).build();
+    final SPSSODescriptor sp2 = SPSSODescriptorBuilder.builder().extensions(extensions).build();
+    Assertions.assertNotSame(extensions, sp1.getExtensions());
+    Assertions.assertEquals(1, sp2.getExtensions().getUnknownXMLObjects().size());
   }
 
 }
