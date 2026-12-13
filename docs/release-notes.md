@@ -32,6 +32,8 @@
 
 - Fixes in [CompositeMetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/CompositeMetadataProvider.java): signature verification certificates given as a list were silently ignored and now give an error, the composite metadata is put together again when it has expired, updates of an underlying provider are no longer missed, and an expired provider no longer makes the composite metadata expired. See [#126](https://github.com/swedenconnect/opensaml-addons/issues/126).
 
+- The methods that list the entities of a metadata provider included entities that were no longer valid, which `getEntityDescriptor` does not return. When valid metadata is required (the default), these entities are now left out of the listings. The composite metadata now also keeps the `validUntil` of each entity. See [#127](https://github.com/swedenconnect/opensaml-addons/issues/127).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

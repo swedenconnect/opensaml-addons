@@ -37,6 +37,7 @@ import org.opensaml.saml.metadata.resolver.filter.impl.PredicateFilter.Direction
 import org.opensaml.saml.metadata.resolver.filter.impl.SchemaValidationFilter;
 import org.opensaml.saml.metadata.resolver.filter.impl.SignatureValidationFilter;
 import org.opensaml.saml.metadata.resolver.impl.AbstractMetadataResolver;
+import org.opensaml.saml.saml2.common.SAML2Support;
 import org.opensaml.saml.saml2.metadata.EntitiesDescriptor;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
@@ -149,13 +150,26 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
   /** {@inheritDoc} */
   @Override
   public Iterable<EntityDescriptor> iterator() {
-    return new EntityDescriptorIterator(this.getMetadata());
+    return this.iterator(null);
   }
 
   /** {@inheritDoc} */
   @Override
   public Iterable<EntityDescriptor> iterator(final QName role) {
-    return new EntityDescriptorIterator(this.getMetadata(), role);
+    final Iterable<EntityDescriptor> iterator = new EntityDescriptorIterator(this.getMetadata(), role);
+    if (!this.requireValidMetadata) {
+      return iterator;
+    }
+    final List<EntityDescriptor> validEntities = new ArrayList<>();
+    for (final EntityDescriptor ed : iterator) {
+      if (SAML2Support.isValid(ed)) {
+        validEntities.add(ed);
+      }
+      else {
+        log.debug("EntityDescriptor '{}' is not valid and is left out", ed.getEntityID());
+      }
+    }
+    return validEntities;
   }
 
   /** {@inheritDoc} */
