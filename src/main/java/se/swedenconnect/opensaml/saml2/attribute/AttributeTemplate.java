@@ -50,7 +50,7 @@ public class AttributeTemplate implements Serializable {
 
   /**
    * Creates an attribute template with the given name and friendly name, the default name format
-   * {@code urn:oasis:names:tc:SAML:2.0:attrname-format:uri} ({@link Attribute#URI_REFERENCE}) and not multivalued.
+   * {@code urn:oasis:names:tc:SAML:2.0:attrname-format:uri} ({@link Attribute#URI_REFERENCE}).
    *
    * @param name the attribute name
    * @param friendlyName the attribute friendly name (optional)
@@ -64,7 +64,7 @@ public class AttributeTemplate implements Serializable {
    *
    * @param name the attribute name
    * @param friendlyName the attribute friendly name
-   * @param nameFormat the name format
+   * @param nameFormat the name format (if null, {@link Attribute#URI_REFERENCE} is used)
    */
   public AttributeTemplate(final String name, final String friendlyName, final String nameFormat) {
     this.name = Optional.ofNullable(name).orElseThrow(() -> new IllegalArgumentException("'name' must not be null"));

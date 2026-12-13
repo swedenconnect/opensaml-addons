@@ -41,7 +41,7 @@ public class SamlLog {
   }
 
   /**
-   * The same as {@link #toString()} but the method never throws (returns the empty string instead). Useful for logging
+   * The same as {@link #toString(XMLObject)} but the method never throws (returns the empty string instead). Useful for logging
    * statements.
    *
    * @param <T> the type of object to "print"
