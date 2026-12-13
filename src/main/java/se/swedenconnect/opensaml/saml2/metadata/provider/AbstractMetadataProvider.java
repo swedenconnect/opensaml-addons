@@ -116,7 +116,7 @@ public abstract class AbstractMetadataProvider extends AbstractInitializableComp
 
   /** {@inheritDoc} */
   @Override
-  public Element getMetadataDOM() throws MarshallingException {
+  public synchronized Element getMetadataDOM() throws MarshallingException {
     final XMLObject md = this.getMetadata();
     if (md == null) {
       return null;
