@@ -252,10 +252,10 @@ public class CompositeMetadataProvider extends AbstractMetadataProvider {
           // Make a copy of the descriptor since we may want to modify it.
           final EntityDescriptor edCopy = XMLObjectSupport.cloneXMLObject(ed);
 
-          // Remove signature, cacheDuration and validity.
+          // Remove signature and cacheDuration. The validUntil is kept so that the entity is left out of the
+          // listings when it expires.
           edCopy.setSignature(null);
           edCopy.setCacheDuration(null);
-          edCopy.setValidUntil(null);
 
           metadata.getEntityDescriptors().add(edCopy);
           entityIds.add(edCopy.getEntityID());

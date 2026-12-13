@@ -51,6 +51,9 @@ public interface MetadataProvider extends InitializableComponent, AutoCloseable 
   /**
    * Returns the XML element making up the metadata for the federation. This element is either an
    * {@link EntityDescriptor} or an {@link EntitiesDescriptor}.
+   * <p>
+   * The element is returned as it is, which means that it may contain entities that are no longer valid.
+   * </p>
    *
    * @return an XML element
    * @throws ResolverException for metadata resolving errors
@@ -59,6 +62,9 @@ public interface MetadataProvider extends InitializableComponent, AutoCloseable 
 
   /**
    * Returns the DOM element making up the metadata for the federation.
+   * <p>
+   * The element is returned as it is, which means that it may contain entities that are no longer valid.
+   * </p>
    *
    * @return a DOM element
    * @throws MarshallingException for XML marshalling errors
@@ -85,14 +91,16 @@ public interface MetadataProvider extends InitializableComponent, AutoCloseable 
   void refresh() throws ResolverException;
 
   /**
-   * Returns an iterator for all entity descriptors held by the provider.
+   * Returns an iterator for all entity descriptors held by the provider. If the provider requires valid metadata,
+   * entity descriptors that are no longer valid, or whose parent is no longer valid, are left out.
    *
    * @return an iterator for all entity descriptors
    */
   Iterable<EntityDescriptor> iterator();
 
   /**
-   * Returns an iterator for all entity descriptors having the given role.
+   * Returns an iterator for all entity descriptors having the given role. If the provider requires valid metadata,
+   * entity descriptors that are no longer valid, or whose parent is no longer valid, are left out.
    * <p>
    * To list all IdP:s and SP:s do:
    * </p>

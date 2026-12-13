@@ -332,6 +332,35 @@ public class CompositeMetadataProviderTest extends OpenSAMLTestBase {
     }
   }
 
+  @Test
+  void testEntityExpiresAfterCompositeWasBuilt() throws Exception {
+    final EntitiesDescriptor entities =
+        (EntitiesDescriptor) XMLObjectSupport.buildXMLObject(EntitiesDescriptor.DEFAULT_ELEMENT_NAME);
+    final EntityDescriptor idp = XMLObjectSupport.cloneXMLObject(entireMetadataProvider.getEntityDescriptor(TEST_IDP));
+    idp.setValidUntil(Instant.now().plusMillis(300));
+    entities.getEntityDescriptors().add(idp);
+    entities.getEntityDescriptors().add(
+        XMLObjectSupport.cloneXMLObject(entireMetadataProvider.getEntityDescriptor(TEST_SP)));
+
+    final CompositeMetadataProvider provider =
+        new CompositeMetadataProvider("Composite", List.of(new StaticMetadataProvider(entities)));
+    try {
+      provider.initialize();
+      Assertions.assertEquals(1, provider.getIdentityProviders().size());
+
+      // The copied entity keeps its validUntil.
+      Assertions.assertNotNull(((EntitiesDescriptor) provider.getMetadata()).getEntityDescriptors().stream()
+          .filter(e -> TEST_IDP.equals(e.getEntityID())).findFirst().orElseThrow().getValidUntil());
+
+      Thread.sleep(400);
+      Assertions.assertTrue(provider.getIdentityProviders().isEmpty());
+      Assertions.assertEquals(1, provider.getServiceProviders().size());
+    }
+    finally {
+      provider.close();
+    }
+  }
+
   private static StaticMetadataProvider createStaticProvider(final String entityId, final Instant validUntil)
       throws Exception {
     final EntitiesDescriptor entities =
