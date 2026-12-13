@@ -24,8 +24,10 @@ import org.opensaml.messaging.encoder.MessageEncodingException;
 import org.opensaml.saml.common.messaging.context.SAMLBindingContext;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.binding.encoding.impl.HTTPRedirectDeflateEncoder;
+import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.RequestAbstractType;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
 import org.opensaml.security.x509.X509Credential;
 import org.opensaml.xmlsec.SecurityConfigurationSupport;
 import org.opensaml.xmlsec.SignatureSigningConfiguration;
@@ -122,36 +124,10 @@ public class RedirectRequestHttpObject<T extends RequestAbstractType> extends HT
     messageContext.ensureSubcontext(SAMLBindingContext.class).setRelayState(relayState);
 
     if (signatureCredentials != null) {
-
-      // Check if the recipient has specified any signature preferences in its metadata.
-      final SignatureSigningConfiguration peerConfig = SAMLObjectSigner.getSignaturePreferences(recipientMetadata);
-
-      final SignatureSigningConfiguration[] configs =
-          new SignatureSigningConfiguration[2 + (peerConfig != null ? 1 : 0)];
-      int pos = 0;
-      if (peerConfig != null) {
-        configs[pos++] = peerConfig;
-      }
-      // The system-wide configuration for signing.
-      configs[pos++] = defaultSignatureSigningConfiguration != null
-          ? defaultSignatureSigningConfiguration
-          : SecurityConfigurationSupport.getGlobalSignatureSigningConfiguration();
-
-      // And finally our signing credential.
-      final BasicSignatureSigningConfiguration signatureCreds = new BasicSignatureSigningConfiguration();
-      signatureCreds.setSigningCredentials(Collections.singletonList(signatureCredentials));
-      configs[pos] = signatureCreds;
-
-      final BasicSignatureSigningParametersResolver signatureParametersResolver =
-          new BasicSignatureSigningParametersResolver();
-      final CriteriaSet criteriaSet = new CriteriaSet(new SignatureSigningConfigurationCriterion(configs));
-
-      try {
-        final SignatureSigningParameters parameters = signatureParametersResolver.resolveSingle(criteriaSet);
+      final SignatureSigningParameters parameters = resolveSigningParameters(
+          request, signatureCredentials, recipientMetadata, defaultSignatureSigningConfiguration);
+      if (parameters != null) {
         messageContext.ensureSubcontext(SecurityParametersContext.class).setSignatureSigningParameters(parameters);
-      }
-      catch (final ResolverException e) {
-        throw new SignatureException(e);
       }
     }
 
@@ -167,6 +143,87 @@ public class RedirectRequestHttpObject<T extends RequestAbstractType> extends HT
     this.httpHeaders.put("Cache-control", "no-cache, no-store");
     this.httpHeaders.put("Pragma", "no-cache");
     // TODO: UTF-8 character encoding
+  }
+
+  /**
+   * Resolves the parameters for signing a request.
+   * <p>
+   * The signature algorithms listed by the recipient in its metadata ({@code alg:SigningMethod}) are tried first,
+   * followed by the algorithms of the default signing configuration. If the chosen algorithm is not one of those listed
+   * by the recipient, a warning is logged since the recipient may reject the request.
+   * </p>
+   * <p>
+   * If no algorithm can be used with the signing credential, the request cannot be signed. If the request is an
+   * {@code AuthnRequest} and the recipient's metadata states that it wants signed authentication requests
+   * ({@code WantAuthnRequestsSigned}), a {@link SignatureException} is thrown. Otherwise, a warning is logged and
+   * {@code null} is returned, meaning that the request is sent unsigned.
+   * </p>
+   *
+   * @param request the request to sign
+   * @param signatureCredentials the signing credential
+   * @param recipientMetadata the recipient metadata (may be null)
+   * @param defaultSignatureSigningConfiguration the default signature configuration for the application. If null,
+   *     the value returned from {@link SecurityConfigurationSupport#getGlobalSignatureSigningConfiguration()} will be
+   *     used
+   * @return the signing parameters, or {@code null} if the request should be sent unsigned
+   * @throws SignatureException if the parameters cannot be resolved and the recipient requires a signed request
+   */
+  static SignatureSigningParameters resolveSigningParameters(final RequestAbstractType request,
+      final X509Credential signatureCredentials, final EntityDescriptor recipientMetadata,
+      final SignatureSigningConfiguration defaultSignatureSigningConfiguration) throws SignatureException {
+
+    // Check if the recipient has specified any signature preferences in its metadata.
+    final SignatureSigningConfiguration peerConfig = SAMLObjectSigner.getSignaturePreferences(recipientMetadata);
+
+    final SignatureSigningConfiguration[] configs =
+        new SignatureSigningConfiguration[2 + (peerConfig != null ? 1 : 0)];
+    int pos = 0;
+    if (peerConfig != null) {
+      configs[pos++] = peerConfig;
+    }
+    // The system-wide configuration for signing.
+    configs[pos++] = defaultSignatureSigningConfiguration != null
+        ? defaultSignatureSigningConfiguration
+        : SecurityConfigurationSupport.getGlobalSignatureSigningConfiguration();
+
+    // And finally our signing credential.
+    final BasicSignatureSigningConfiguration signatureCreds = new BasicSignatureSigningConfiguration();
+    signatureCreds.setSigningCredentials(Collections.singletonList(signatureCredentials));
+    configs[pos] = signatureCreds;
+
+    final SignatureSigningParameters parameters;
+    try {
+      parameters = new BasicSignatureSigningParametersResolver()
+          .resolveSingle(new CriteriaSet(new SignatureSigningConfigurationCriterion(configs)));
+    }
+    catch (final ResolverException e) {
+      throw new SignatureException(e);
+    }
+
+    final String recipient = recipientMetadata != null ? recipientMetadata.getEntityID() : "unknown";
+
+    if (parameters == null) {
+      final IDPSSODescriptor idpDescriptor = recipientMetadata != null
+          ? recipientMetadata.getIDPSSODescriptor(SAMLConstants.SAML20P_NS)
+          : null;
+      if (request instanceof AuthnRequest && idpDescriptor != null
+          && Boolean.TRUE.equals(idpDescriptor.getWantAuthnRequestsSigned())) {
+        throw new SignatureException(String.format(
+            "No signature algorithm can be used with the signing credential, and %s requires signed requests",
+            recipient));
+      }
+      log.warn("No signature algorithm can be used with the signing credential - request to {} will be sent unsigned",
+          recipient);
+      return null;
+    }
+
+    if (peerConfig != null && !peerConfig.getSignatureAlgorithms().isEmpty()
+        && !peerConfig.getSignatureAlgorithms().contains(parameters.getSignatureAlgorithm())) {
+      log.warn("None of the signature algorithms listed by {} can be used with the signing credential - "
+          + "signing with '{}', which the recipient may reject", recipient, parameters.getSignatureAlgorithm());
+    }
+
+    return parameters;
   }
 
   /** {@inheritDoc} */

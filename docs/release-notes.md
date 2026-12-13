@@ -22,6 +22,8 @@
 
 - Validation of an assertion failed with a `NullPointerException` instead of a validation error when the IdP or SP metadata did not have a SAML 2.0 role descriptor and the Holder-of-key check was performed. See [#121](https://github.com/swedenconnect/opensaml-addons/issues/121).
 
+- An authentication request was sent unsigned without any error when no signature algorithm could be used with the signing credential. Generating the request now fails if the IdP wants signed requests, and otherwise a warning is logged. A warning is also logged when the request is signed with an algorithm that the IdP does not list in its metadata. See [#122](https://github.com/swedenconnect/opensaml-addons/issues/122).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

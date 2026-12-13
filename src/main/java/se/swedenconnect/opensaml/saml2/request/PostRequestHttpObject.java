@@ -27,14 +27,16 @@ import org.opensaml.saml.common.binding.SAMLBindingSupport;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.core.RequestAbstractType;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.security.SecurityException;
 import org.opensaml.security.x509.X509Credential;
 import org.opensaml.xmlsec.SecurityConfigurationSupport;
 import org.opensaml.xmlsec.SignatureSigningConfiguration;
+import org.opensaml.xmlsec.SignatureSigningParameters;
 import org.opensaml.xmlsec.signature.support.SignatureException;
+import org.opensaml.xmlsec.signature.support.SignatureSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Element;
-import se.swedenconnect.opensaml.xmlsec.signature.support.SAMLObjectSigner;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -114,12 +116,18 @@ public class PostRequestHttpObject<T extends RequestAbstractType> implements Req
     // Assign SAMLRequest
     //
     if (signatureCredentials != null) {
-      log.trace("Signing SAML Request message ...");
-      SAMLObjectSigner.sign(this.request, signatureCredentials,
-          defaultSignatureSigningConfiguration != null
-              ? defaultSignatureSigningConfiguration
-              : SecurityConfigurationSupport.getGlobalSignatureSigningConfiguration(),
-          recipientMetadata);
+      final SignatureSigningParameters parameters = RedirectRequestHttpObject.resolveSigningParameters(
+          request, signatureCredentials, recipientMetadata, defaultSignatureSigningConfiguration);
+      if (parameters != null) {
+        log.trace("Signing SAML Request message ...");
+        try {
+          this.request.setSignature(null);
+          SignatureSupport.signObject(this.request, parameters);
+        }
+        catch (final SecurityException | MarshallingException e) {
+          throw new SignatureException(e);
+        }
+      }
     }
 
     log.trace("Marshalling and Base64 encoding SAML message");
