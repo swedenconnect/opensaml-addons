@@ -18,6 +18,8 @@
 
 - The validation context passed to [ResponseProcessorImpl](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/ResponseProcessorImpl.java) was applied to the response, but most of its parameters were ignored when the assertion was validated. The caller's parameters now take precedence for both the response and the assertion, including the setting for strict validation. See [#117](https://github.com/swedenconnect/opensaml-addons/issues/117).
 
+- [InMemoryReplayChecker](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/response/replay/InMemoryReplayChecker.java) accepted an ID twice in a row after it had expired. See [#118](https://github.com/swedenconnect/opensaml-addons/issues/118).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
