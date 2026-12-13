@@ -26,6 +26,8 @@
 
 - Generating an authentication request could fail with a `NullPointerException` if the SP's own metadata was no longer found in the federation metadata, or if the IdP's SSO endpoint URL contained a query parameter without a value or a repeated parameter. The SP metadata is now read once, when the generator is initialized. See [#123](https://github.com/swedenconnect/opensaml-addons/issues/123).
 
+- The builders for requests and metadata failed when the same `Extensions` element was passed to more than one object. The element is now copied, as for the other elements. See [#124](https://github.com/swedenconnect/opensaml-addons/issues/124).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

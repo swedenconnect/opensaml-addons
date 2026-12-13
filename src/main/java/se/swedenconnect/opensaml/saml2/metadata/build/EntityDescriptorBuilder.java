@@ -196,11 +196,18 @@ public class EntityDescriptorBuilder extends AbstractSAMLObjectBuilder<EntityDes
   /**
    * Assigns metadata extensions.
    *
-   * @param extensions the metadata extensions.
+   * @param extensions the metadata extensions (will be cloned before assignment)
    * @return the builder
    */
   public EntityDescriptorBuilder extensions(final Extensions extensions) {
-    this.object().setExtensions(extensions);
+    try {
+      this.object().setExtensions(extensions != null
+          ? XMLObjectSupport.cloneXMLObject(extensions)
+          : null);
+    }
+    catch (final MarshallingException | UnmarshallingException e) {
+      throw new RuntimeException(e);
+    }
     return this;
   }
 

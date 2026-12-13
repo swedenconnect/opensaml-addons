@@ -156,11 +156,18 @@ public abstract class AbstractRequestBuilder<T extends RequestAbstractType, BUIL
   /**
    * Assigns an {@code Extensions} element to the request.
    *
-   * @param extensions the extensions element to add
+   * @param extensions the extensions element to add (will be cloned before assignment)
    * @return the builder
    */
   public BUILDER extensions(final Extensions extensions) {
-    this.object().setExtensions(extensions);
+    try {
+      this.object().setExtensions(extensions != null
+          ? XMLObjectSupport.cloneXMLObject(extensions)
+          : null);
+    }
+    catch (final MarshallingException | UnmarshallingException e) {
+      throw new RuntimeException(e);
+    }
     return this.getThis();
   }
 

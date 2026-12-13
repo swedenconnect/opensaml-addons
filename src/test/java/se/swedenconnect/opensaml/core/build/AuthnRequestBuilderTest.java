@@ -23,14 +23,19 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.opensaml.core.xml.util.XMLObjectSupport;
 import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.ext.saml2alg.SigningMethod;
 import org.opensaml.saml.saml2.core.AuthnContextClassRef;
 import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
 import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.Extensions;
 import org.opensaml.saml.saml2.core.NameID;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 
 import se.swedenconnect.opensaml.OpenSAMLTestBase;
 import se.swedenconnect.opensaml.saml2.core.build.AuthnRequestBuilder;
+import se.swedenconnect.opensaml.saml2.core.build.ExtensionsBuilder;
 import se.swedenconnect.opensaml.saml2.core.build.NameIDPolicyBuilder;
 import se.swedenconnect.opensaml.saml2.core.build.RequestedAuthnContextBuilder;
 import se.swedenconnect.opensaml.saml2.core.build.ScopingBuilder;
@@ -98,6 +103,20 @@ public class AuthnRequestBuilderTest extends OpenSAMLTestBase {
         .map(AuthnContextClassRef::getURI)
         .collect(Collectors.toList()));
 
+  }
+
+  @Test
+  void testExtensionsCanBeReused() {
+    final SigningMethod signingMethod =
+        (SigningMethod) XMLObjectSupport.buildXMLObject(SigningMethod.DEFAULT_ELEMENT_NAME);
+    signingMethod.setAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
+    final Extensions extensions =
+        ExtensionsBuilder.builder().extensions(signingMethod).build();
+
+    final AuthnRequest request1 = AuthnRequestBuilder.builder().extensions(extensions).build();
+    final AuthnRequest request2 = AuthnRequestBuilder.builder().extensions(extensions).build();
+    Assertions.assertNotSame(extensions, request1.getExtensions());
+    Assertions.assertEquals(1, request2.getExtensions().getUnknownXMLObjects().size());
   }
 
 }

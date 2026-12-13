@@ -41,6 +41,7 @@ import org.opensaml.saml.saml2.metadata.ContactPerson;
 import org.opensaml.saml.saml2.metadata.ContactPersonTypeEnumeration;
 import org.opensaml.saml.saml2.metadata.EncryptionMethod;
 import org.opensaml.saml.saml2.metadata.EntityDescriptor;
+import org.opensaml.saml.saml2.metadata.Extensions;
 import org.opensaml.saml.saml2.metadata.IDPSSODescriptor;
 import org.opensaml.saml.saml2.metadata.SPSSODescriptor;
 import org.opensaml.saml.saml2.metadata.SingleSignOnService;
@@ -527,6 +528,19 @@ public class EntityDescriptorBuilderTest extends OpenSAMLTestBase {
           .assertEquals(List.of("stefan@aaa-sec.com"),
         ed.getContactPersons().get(i).getEmailAddresses().stream().map(m -> m.getURI()).collect(Collectors.toList()));
     }
+  }
+
+  @Test
+  void testExtensionsCanBeReused() {
+    final SigningMethod signingMethod =
+        (SigningMethod) XMLObjectSupport.buildXMLObject(SigningMethod.DEFAULT_ELEMENT_NAME);
+    signingMethod.setAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
+    final Extensions extensions = ExtensionsBuilder.builder().extensions(signingMethod).build();
+
+    final EntityDescriptor ed1 = EntityDescriptorBuilder.builder().entityID("https://e1").extensions(extensions).build();
+    final EntityDescriptor ed2 = EntityDescriptorBuilder.builder().entityID("https://e2").extensions(extensions).build();
+    Assertions.assertNotSame(extensions, ed1.getExtensions());
+    Assertions.assertEquals(1, ed2.getExtensions().getUnknownXMLObjects().size());
   }
 
 }
