@@ -10,7 +10,7 @@
 
 ### 2.2.4
 
-**Date:** _not yet released_
+**Date:** 2026-12-13
 
 - With OpenSAML 5.3, destroying a [MetadataProvider](https://github.com/swedenconnect/opensaml-addons/blob/main/src/main/java/se/swedenconnect/opensaml/saml2/metadata/provider/MetadataProvider.java) no longer stopped the background refresh of metadata. Providers are now closed using `close()`, and `destroy()` and `isDestroyed()` are deprecated, since they are deprecated in the underlying Shibboleth libraries. See [#111](https://github.com/swedenconnect/opensaml-addons/issues/111).
 
