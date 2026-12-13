@@ -115,7 +115,7 @@ public class DefaultAuthnRequestGenerator extends AbstractAuthnRequestGenerator 
       criteria.add(new EntityIdCriterion(idpEntityID));
       final EntityDescriptor ed = this.getMetadataResolver().resolveSingle(criteria);
       if (ed == null) {
-        log.warn("Metadata for {} was not found", idpEntityID);
+        log.info("Metadata for {} was not found", idpEntityID);
         return null;
       }
       if (ed.getRoleDescriptors(IDPSSODescriptor.DEFAULT_ELEMENT_NAME).isEmpty()) {
