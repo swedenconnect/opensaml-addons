@@ -34,6 +34,8 @@
 
 - The methods that list the entities of a metadata provider included entities that were no longer valid, which `getEntityDescriptor` does not return. When valid metadata is required (the default), these entities are now left out of the listings. The composite metadata now also keeps the `validUntil` of each entity. See [#127](https://github.com/swedenconnect/opensaml-addons/issues/127).
 
+- Concurrent calls to `getMetadataDOM()` of a metadata provider, or to `cloneDescriptor()` of a metadata container while it was being updated, could give wrong results or exceptions. These calls are now synchronized. See [#128](https://github.com/swedenconnect/opensaml-addons/issues/128).
+
 ### 2.2.3
 
 **Date:** 2026-10-31

@@ -103,7 +103,7 @@ public abstract class AbstractMetadataContainer<T extends TimeBoundSAMLObject & 
 
   /** {@inheritDoc} */
   @Override
-  public T cloneDescriptor() throws MarshallingException, UnmarshallingException {
+  public synchronized T cloneDescriptor() throws MarshallingException, UnmarshallingException {
     return XMLObjectSupport.cloneXMLObject(this.descriptor);
   }
 
