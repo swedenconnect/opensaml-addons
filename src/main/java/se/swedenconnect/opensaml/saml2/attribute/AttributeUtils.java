@@ -15,6 +15,7 @@
  */
 package se.swedenconnect.opensaml.saml2.attribute;
 
+import net.shibboleth.shared.logic.ConstraintViolationException;
 import net.shibboleth.shared.xml.DOMTypeSupport;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.schema.XSAny;
@@ -134,13 +135,24 @@ public class AttributeUtils {
     }
     else if (obj instanceof XSAny) {
       if (type.isAssignableFrom(XSString.class)) {
+        final XSAny any = (XSAny) obj;
+        final String text = any.getTextContent();
+        if (text == null && !any.getUnknownXMLObjects().isEmpty()) {
+          // The value holds child elements and no text - it is not a string value. An empty value is still returned
+          // as a string value without a value.
+          return Stream.empty();
+        }
         final XSString newObject = (XSString) XMLObjectSupport.buildXMLObject(XSString.TYPE_NAME);
-        newObject.setValue(((XSAny) obj).getTextContent());
+        newObject.setValue(text);
         return Stream.of(type.cast(newObject));
       }
       else if (type.isAssignableFrom(XSInteger.class)) {
+        final String text = ((XSAny) obj).getTextContent();
+        if (text == null) {
+          return Stream.empty();
+        }
         try {
-          final Integer v = Integer.parseInt(((XSAny) obj).getTextContent());
+          final Integer v = Integer.parseInt(text.trim());
           final XSInteger newObject = (XSInteger) XMLObjectSupport.buildXMLObject(XSInteger.TYPE_NAME);
           newObject.setValue(v);
           return Stream.of(type.cast(newObject));
@@ -150,7 +162,7 @@ public class AttributeUtils {
         }
       }
       else if (type.isAssignableFrom(XSBoolean.class)) {
-        final String text = ((XSAny) obj).getTextContent();
+        final String text = Optional.ofNullable(((XSAny) obj).getTextContent()).map(String::trim).orElse(null);
         if (text == null) {
           return Stream.empty();
         }
@@ -159,7 +171,7 @@ public class AttributeUtils {
             : "false".equalsIgnoreCase(text) || "0".equals(text) ? Boolean.FALSE : null;
         if (b != null) {
           final XSBoolean newObject = (XSBoolean) XMLObjectSupport.buildXMLObject(XSBoolean.TYPE_NAME);
-          final XSBooleanValue newValue = XSBooleanValue.valueOf(text);
+          final XSBooleanValue newValue = new XSBooleanValue(b, "1".equals(text) || "0".equals(text));
           newObject.setValue(newValue);
           return Stream.of(type.cast(newObject));
         }
@@ -177,7 +189,8 @@ public class AttributeUtils {
             return Stream.of(type.cast(newObject));
           }
         }
-        catch (final Exception ignored) {
+        catch (final IllegalArgumentException | ConstraintViolationException ignored) {
+          // Not a valid date - the value is not included
         }
       }
     }

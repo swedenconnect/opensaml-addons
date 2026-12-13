@@ -38,6 +38,8 @@
 
 - Signing a metadata container that has no signing credential now fails with a clear error, instead of returning the metadata unsigned or removing its existing signature. A warning is now also logged when metadata is downloaded without protection and the list of signature verification certificates is empty. See [#129](https://github.com/swedenconnect/opensaml-addons/issues/129).
 
+- A boolean attribute value without a type, for example `TRUE`, was read as false unless it was written in lower case. A value without a type that only contains child elements is no longer returned as a string value. See [#130](https://github.com/swedenconnect/opensaml-addons/issues/130).
+
 ### 2.2.3
 
 **Date:** 2026-10-31
