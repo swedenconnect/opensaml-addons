@@ -15,7 +15,6 @@
  */
 package se.swedenconnect.opensaml.saml2.response;
 
-import com.google.common.base.Objects;
 import net.shibboleth.shared.codec.Base64Support;
 import net.shibboleth.shared.codec.DecodingException;
 import net.shibboleth.shared.component.ComponentInitializationException;
@@ -83,6 +82,7 @@ import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -433,7 +433,7 @@ public class ResponseProcessorImpl implements ResponseProcessor, InitializableCo
     final String requestRelayState = Optional.ofNullable(input.getRequestRelayState(response.getInResponseTo()))
         .map(String::trim).filter(r -> !r.isEmpty()).orElse(null);
     final String _relayState = Optional.ofNullable(relayState).map(String::trim).filter(r -> !r.isEmpty()).orElse(null);
-    final boolean relayStateMatch = Objects.equal(requestRelayState, _relayState);
+    final boolean relayStateMatch = Objects.equals(requestRelayState, _relayState);
 
     if (!relayStateMatch) {
       final String msg =

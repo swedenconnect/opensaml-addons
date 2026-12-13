@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,6 @@ import org.opensaml.saml.ext.saml2mdui.Keywords;
 import org.opensaml.saml.ext.saml2mdui.Logo;
 import org.opensaml.saml.ext.saml2mdui.UIInfo;
 
-import com.google.common.base.Objects;
 
 import se.swedenconnect.opensaml.OpenSAMLTestBase;
 import se.swedenconnect.opensaml.common.utils.LocalizedString;
@@ -188,7 +188,7 @@ public class UIInfoBuilderTest extends OpenSAMLTestBase {
     if ((l1 == null && l2 != null) || (l1 != null && l2 == null)) {
       return false;
     }
-    return Objects.equal(l1.getURI(), l2.getURI()) || Objects.equal(l1.getXMLLang(), l2.getXMLLang())
-        || Objects.equal(l1.getHeight(), l2.getHeight()) || Objects.equal(l1.getWidth(), l2.getWidth());
+    return Objects.equals(l1.getURI(), l2.getURI()) || Objects.equals(l1.getXMLLang(), l2.getXMLLang())
+        || Objects.equals(l1.getHeight(), l2.getHeight()) || Objects.equals(l1.getWidth(), l2.getWidth());
   }
 }

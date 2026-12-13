@@ -16,9 +16,8 @@
 package se.swedenconnect.opensaml.common.utils;
 
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
-
-import com.google.common.base.Objects;
 
 /**
  * Utility class for a localized string.
@@ -145,8 +144,8 @@ public class LocalizedString {
       return true;
     }
     if (obj instanceof final LocalizedString otherLString) {
-      return Objects.equal(this.localizedString, otherLString.getLocalString())
-          && Objects.equal(this.getLanguage(), otherLString.getLanguage());
+      return Objects.equals(this.localizedString, otherLString.getLocalString())
+          && Objects.equals(this.getLanguage(), otherLString.getLanguage());
     }
     return false;
   }
