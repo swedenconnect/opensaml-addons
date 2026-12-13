@@ -123,7 +123,7 @@ public abstract class AbstractObjectValidator<T extends XMLObject> implements Ob
       }
       else if (object instanceof Long) {
         DeprecationSupport.warn(ObjectType.CONFIGURATION, CoreValidatorParameters.RECEIVE_INSTANT, null,
-            Duration.class.getName());
+            Instant.class.getName());
         return Instant.ofEpochMilli((Long) object);
       }
     }
